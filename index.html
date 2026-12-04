@@ -74,7 +74,7 @@
                             <span id="syncStatusText">กำลังเชื่อมต่อ...</span>
                         </span>
                     </div>
-                    <p class="text-[11px] sm:text-xs text-slate-500">บัตรเครดิต 32 ใบ (เรียง A-Z) • 10 คนหลัก (+เพิ่มได้ 5 คน)</p>
+                    <p class="text-[11px] sm:text-xs text-slate-500">บัตรเครดิต 32 ใบ (เรียง A-Z) • 10 คนหลัก (+เพิ่มได้ 5 คน) • SMS & OCR</p>
                 </div>
             </div>
 
@@ -144,12 +144,18 @@
             </div>
 
             <!-- Add Transaction CTA Buttons -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" onclick="openAddTransactionModal('card')" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-indigo-200 transition cursor-pointer">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button type="button" onclick="openSmsImportModal()" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-violet-600 hover:bg-violet-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-violet-200 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>วาง SMS บัตรเครดิต</span>
+                </button>
+                <button type="button" onclick="openAddTransactionModal('card')" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-indigo-200 transition cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     <span>ลงรายการบัตรเครดิต</span>
                 </button>
-                <button type="button" onclick="openAddTransactionModal('cash')" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-emerald-200 transition cursor-pointer">
+                <button type="button" onclick="openAddTransactionModal('cash')" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-emerald-200 transition cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     <span>ลงรายการเงินสด</span>
                 </button>
@@ -279,6 +285,17 @@
                         <button type="button" id="modeBtnCash" onclick="setTxMode('cash')" class="py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
                             เงินสด
                         </button>
+                    </div>
+
+                    <!-- Quick SMS Paste Box inside Transaction Modal -->
+                    <div id="txSmsQuickBox" class="w-full bg-violet-50/70 border border-violet-200/80 rounded-2xl p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-violet-950">วางข้อความ SMS แจ้งเตือนบัตร (กรอกให้อัตโนมัติ)</span>
+                            <button type="button" onclick="applyQuickSmsInTxModal()" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold transition cursor-pointer shrink-0">
+                                ดึงข้อมูล
+                            </button>
+                        </div>
+                        <textarea id="txQuickSmsInput" rows="2" oninput="onQuickSmsInputPaste()" placeholder="วางข้อความ เช่น มีการใช้บัตรยูโอบี X-4889 ที่ SUSHIRO GH(TH)ONE BANGKOK THB 1,588.00" class="w-full px-3 py-2 rounded-xl bg-white border border-violet-200 text-xs text-slate-800 focus:border-violet-500 outline-none resize-none"></textarea>
                     </div>
 
                     <!-- Tesseract.js v5 Slip OCR Scanner Box -->
@@ -517,6 +534,76 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL 6: QUICK SMS IMPORT (1 OR MULTIPLE SMS) ==================== -->
+    <div id="smsImportModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
+        <div class="min-h-full flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl p-5 sm:p-6 animate-fade-up space-y-4">
+                <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                        </span>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-bold text-slate-900">นำเข้ารายการจากข้อความ SMS บัตรเครดิต</h3>
+                            <p class="text-xs text-slate-500">วางข้อความแจ้งเตือน 1 ข้อความ หรือหลายข้อความ (บรรทัดละ 1 รายการ) เพื่อบันทึกเข้าระบบทันที</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeModal('smsImportModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+
+                <!-- Default Person + Date Override -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label for="smsDefaultPerson" class="block text-xs font-bold text-slate-700">ผู้รับผิดชอบเริ่มต้น</label>
+                        <select id="smsDefaultPerson" onchange="parseSmsImportTextarea()" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 outline-none focus:bg-white focus:border-violet-500"></select>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="smsDefaultDate" class="block text-xs font-bold text-slate-700">วันที่ทำรายการ (กรณีใน SMS ไม่ระบุวัน)</label>
+                        <input type="date" id="smsDefaultDate" onchange="parseSmsImportTextarea()" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 outline-none focus:bg-white focus:border-violet-500">
+                    </div>
+                </div>
+
+                <!-- SMS Input Textarea -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <label for="smsRawTextarea" class="block text-xs font-bold text-slate-700">วางข้อความ SMS ที่นี่</label>
+                        <button type="button" onclick="pasteSmsFromClipboard()" class="text-xs font-bold text-violet-600 hover:text-violet-800 cursor-pointer">
+                            วางจากคลิปบอร์ด
+                        </button>
+                    </div>
+                    <textarea id="smsRawTextarea" rows="4" oninput="parseSmsImportTextarea()" placeholder="ตัวอย่าง:&#10;มีการใช้บัตรยูโอบี X-4889 ที่ SUSHIRO GH(TH)ONE BANGKOK THB 1,588.00 หากไม่ได้ทำรายการติดต่อ 02-285-1573" class="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none resize-y"></textarea>
+                </div>
+
+                <!-- Live Parsed Preview List -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-700">ตัวอย่างรายการที่ระบบแกะได้</span>
+                        <span id="smsParsedCountBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0 รายการ</span>
+                    </div>
+                    <div id="smsParsedPreviewList" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-400">
+                            วางข้อความแจ้งเตือนบัตรเครดิตด้านบน ระบบจะแกะบัตร ยอดเงิน และชื่อร้านให้ทันที
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Actions -->
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('smsImportModal')" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer">
+                        ยกเลิก
+                    </button>
+                    <button type="button" id="smsSaveAllBtn" onclick="saveAllParsedSms()" disabled class="px-6 py-2.5 rounded-2xl bg-violet-600 hover:bg-violet-700 disabled:opacity-40 text-white text-sm font-semibold shadow-md shadow-violet-200 transition cursor-pointer">
+                        บันทึกเข้ารายการทันที
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== TOAST NOTIFICATION ==================== -->
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
 
@@ -551,6 +638,51 @@
         const LEGACY_INVALID_PEOPLE = new Set([
             "ยายน้อย", "ไอซ์", "ปัน", "อาติ๊ด", "บี", "นานา", "ยอด", "ป๋อ", "นะ", "หยก"
         ]);
+
+        // ข้อมูลสำรองล่าสุดของคุณ (ครบทั้ง 35 รายการ + 11 คนรวม Milk)
+        const INITIAL_BACKUP_STATE = {
+            transactions: [
+                { id: "tx_1796381087196_rwwuk", type: "cash", cardId: null, person: "P'AESH", date: "2026-12-18", cycle: "2026-12", amount: 1000, note: "ลูกกอล์ฟ", createdAt: 1796381171685 },
+                { id: "tx_1796381149827_zzggr", type: "cash", cardId: null, person: "P'AESH", date: "2026-12-04", cycle: "2026-12", amount: 600, note: "เสื้อกอล์ฟ", createdAt: 1796381196088 },
+                { id: "tx_1796381235760_fsvrd", type: "card", cardId: "AEON-1207", person: "PAN", date: "2026-11-29", cycle: "2026-12", amount: 2397, note: "thainakarin", createdAt: 1796381235760 },
+                { id: "tx_1796381279644_dv8lr", type: "card", cardId: "AEON-1207", person: "LUZERN", date: "2026-11-16", cycle: "2026-12", amount: 1495, note: "ค่ายา", createdAt: 1796381325680 },
+                { id: "tx_1796381353499_7gaci", type: "card", cardId: "AEON-1207", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 21, note: "BMTA", createdAt: 1796381353499 },
+                { id: "tx_1796381401112_s9t9y", type: "card", cardId: "AEON-1808", person: "MIX", date: "2026-12-01", cycle: "2026-12", amount: 740, note: "Starbuck", createdAt: 1796381401112 },
+                { id: "tx_1796381618333_w2ng3", type: "card", cardId: "ICBC-2989", person: "P'AESH", date: "2026-12-04", cycle: "2026-12", amount: 419, note: "Netflix", createdAt: 1796381618333 },
+                { id: "tx_1796381648761_1yzih", type: "card", cardId: "KBANK-4004", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 345, note: "Chicha", createdAt: 1796381648761 },
+                { id: "tx_1796381687630_s5oon", type: "card", cardId: "KBANK-3312", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 1013.29, note: "Ais", createdAt: 1796382160233 },
+                { id: "tx_1796382055514_pvo5o", type: "card", cardId: "KBANK-5521", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 2366, note: "Grab", createdAt: 1796382055514 },
+                { id: "tx_1796382078608_12oal", type: "card", cardId: "KBANK-5521", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 2366, note: "Grab", createdAt: 1796382078608 },
+                { id: "tx_1796382101393_9foh3", type: "card", cardId: "ICBC-2989", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 5121.21, note: "Accor", createdAt: 1796382101393 },
+                { id: "tx_1796382135531_p8zlq", type: "card", cardId: "KBANK-7174", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 299, note: "Paw", createdAt: 1796382135532 },
+                { id: "tx_1796382196614_taccj", type: "card", cardId: "KBANK-3312", person: "PHUKARN", date: "2026-12-03", cycle: "2026-12", amount: 795, note: "", createdAt: 1796382196614 },
+                { id: "tx_1796382233218_y4f1w", type: "card", cardId: "KBANK-3312", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 1184.25, note: "Lineman", createdAt: 1796382233218 },
+                { id: "tx_1796382258503_uoybn", type: "card", cardId: "KBANK-3312", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 1184.25, note: "Grab", createdAt: 1796382258503 },
+                { id: "tx_1796382355055_a2bxu", type: "card", cardId: "TTB-9993", person: "MIX", date: "2026-11-26", cycle: "2026-12", amount: 137, note: "Flim", createdAt: 1796382355055 },
+                { id: "tx_1796382372443_vonhp", type: "card", cardId: "TTB-9993", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 50, note: "Google", createdAt: 1796382372443 },
+                { id: "tx_1796382384541_ng08c", type: "card", cardId: "TTB-9993", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 80, note: "Food", createdAt: 1796382384541 },
+                { id: "tx_1796382402395_k3zkq", type: "card", cardId: "TTB-9993", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 29, note: "Bmta", createdAt: 1796382402395 },
+                { id: "tx_1796382423540_2upjt", type: "card", cardId: "TTB-9993", person: "PAI", date: "2026-12-01", cycle: "2026-12", amount: 92, note: "Care", createdAt: 1796382423540 },
+                { id: "tx_1796382445130_tjhel", type: "card", cardId: "TTB-9993", person: "PHUKARN", date: "2026-12-04", cycle: "2026-12", amount: 561, note: "ต้นไม้", createdAt: 1796382445130 },
+                { id: "tx_1796382559872_m6u6u", type: "card", cardId: "KTC-1107", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 2314.55, note: "Lourve", createdAt: 1796382559872 },
+                { id: "tx_1796382590531_2pkdu", type: "card", cardId: "KTC-1107", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 150, note: "Expressway", createdAt: 1796382590531 },
+                { id: "tx_1796382661806_5fqeb", type: "cash", cardId: null, person: "Milk", date: "2026-12-04", cycle: "2026-12", amount: 490, note: "Expressway", createdAt: 1796382661806 },
+                { id: "tx_1796382776506_qqzeb", type: "card", cardId: "KRUNGSRI-8017", person: "PAI", date: "2026-11-15", cycle: "2026-12", amount: 835.67, note: "", createdAt: 1796382776507 },
+                { id: "tx_1796382827263_8uzvy", type: "card", cardId: "KRUNGSRI-8017", person: "PAI", date: "2026-11-28", cycle: "2026-12", amount: 1640, note: "Ptt", createdAt: 1796382827263 },
+                { id: "tx_1796382851814_babes", type: "card", cardId: "KRUNGSRI-8017", person: "PHUKARN", date: "2026-12-04", cycle: "2026-12", amount: 601, note: "อาหารปลา", createdAt: 1796382851814 },
+                { id: "tx_1796382865065_e8oxo", type: "card", cardId: "KRUNGSRI-8017", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 205, note: "Shopee", createdAt: 1796382865065 },
+                { id: "tx_1796382927047_ozt61", type: "card", cardId: "KRUNGSRI-8017", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 6132, note: "Uniqlo", createdAt: 1796382927047 },
+                { id: "tx_1796382968391_ocne2", type: "card", cardId: "KRUNGSRI-8017", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 724, note: "Grab", createdAt: 1796382968391 },
+                { id: "tx_1796382978040_aaq9w", type: "card", cardId: "KRUNGSRI-8017", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 724, note: "Grab", createdAt: 1796382985575 },
+                { id: "tx_1796383026780_9bgl9", type: "card", cardId: "KRUNGSRI-6129", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 725.26, note: "Hmpro", createdAt: 1796383026780 },
+                { id: "tx_1796383050915_tohy6", type: "card", cardId: "KRUNGSRI-8826", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 205, note: "Seven", createdAt: 1796383050915 },
+                { id: "tx_1796387377889_i4ghj", type: "card", cardId: "UOB-4889", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 1588, note: "Sushiro", createdAt: 1796387377889 }
+            ],
+            people: ["MIX", "PAI", "LUZERN", "P'AESH", "PHUKARN", "CHERRY", "JINNY", "JOE", "PAN", "MP", "Milk"],
+            cardAliases: {},
+            paidStatus: {},
+            updatedAt: 1796387377914
+        };
 
         // บัตรเครดิตครบทั้ง 32 ใบ ตรงตามตารางจริงทุกใบ และเรียงตามตัวอักษร A-Z
         const MASTER_CARDS = [
@@ -800,14 +932,17 @@
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
-                    applyIncomingState(JSON.parse(raw), true);
-                } else {
-                    state.people = [...DEFAULT_PEOPLE];
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.transactions) && parsed.transactions.length > 0 && (parsed.updatedAt || 0) >= INITIAL_BACKUP_STATE.updatedAt) {
+                        applyIncomingState(parsed, true);
+                        return;
+                    }
                 }
             } catch (e) {
                 console.warn("localStorage load warning:", e);
-                state.people = [...DEFAULT_PEOPLE];
             }
+            // โหลดข้อมูลสำรองล่าสุด (35 รายการ + 11 คน) เป็นค่าเริ่มต้นเมื่อยังไม่มีข้อมูลที่ใหม่กว่า
+            applyIncomingState(INITIAL_BACKUP_STATE, true);
         }
 
         async function persistState() {
@@ -884,7 +1019,6 @@
                     const auth = getAuth(fbApp);
                     await signInAnonymously(auth);
                 } catch (authErr) {
-                    // ดำเนินการต่อได้กรณี Firestore Rules เปิดสาธารณะโดยไม่บังคับ Auth
                     console.warn("Anonymous auth skipped/info:", authErr?.code || authErr);
                 }
 
@@ -899,6 +1033,8 @@
                         if ((cloudData.updatedAt || 0) > (state.updatedAt || 0)) {
                             applyIncomingState(cloudData, true);
                             renderAll();
+                        } else if ((state.updatedAt || 0) > (cloudData.updatedAt || 0)) {
+                            setDoc(docRef, state).catch(() => {});
                         }
                     } else if (state.transactions.length > 0 || state.updatedAt > 0) {
                         setDoc(docRef, state).catch(() => {});
@@ -1187,7 +1323,7 @@
         }
 
         // =========================================================================
-        // 7. TESSERACT.JS V5 SLIP OCR (3-PART PIPELINE — IMPROVED THAI READABILITY)
+        // 6. TESSERACT.JS V5 SLIP OCR (3-PART PIPELINE — IMPROVED THAI READABILITY)
         // =========================================================================
         function triggerSlipPicker() {
             const input = document.getElementById("slipFileInput");
@@ -1197,7 +1333,6 @@
             }
         }
 
-        // ทำความสะอาดช่องว่างเพี้ยนที่ Tesseract มักแทรกระหว่างตัวอักษรไทย
         function cleanThaiOcrLine(line) {
             if (!line) return "";
             let s = String(line)
@@ -1206,21 +1341,17 @@
                 .replace(/\s+/g, " ")
                 .trim();
 
-            // รวมตัวอักษรไทย/สระ/วรรณยุกต์ที่ถูกเว้นวรรคขาดออกจากกัน (ทำ 2 รอบเพื่อความเนียน)
             for (let i = 0; i < 2; i++) {
                 s = s.replace(/([\u0E00-\u0E7F])\s+([\u0E31\u0E34-\u0E3A\u0E47-\u0E4E])/g, "$1$2");
                 s = s.replace(/([\u0E00-\u0E7F])\s+([\u0E00-\u0E7F])(?=\s+[\u0E00-\u0E7F]|$)/g, "$1$2");
                 s = s.replace(/([\u0E00-\u0E7F]{1,2})\s+([\u0E00-\u0E7F]{1,2})/g, "$1$2");
             }
-            // แก้จุดเดือนไทยที่เว้นวรรค เช่น "ธ . ค ." -> "ธ.ค."
             s = s.replace(/([\u0E00-\u0E7F])\s*\.\s*([\u0E00-\u0E7F])\s*\./g, "$1.$2.");
-            // แก้จุดทศนิยมที่เว้นวรรค เช่น "1,250 . 00" -> "1,250.00"
             s = s.replace(/(\d)\s*,\s*(\d{3})/g, "$1,$2");
             s = s.replace(/(\d)\s*\.\s*(\d{2})\b/g, "$1.$2");
             return s.trim();
         }
 
-        // ส่วนที่ 1: ปรับภาพสลิป (ตรวจจับ Dark Mode อัตโนมัติ + Grayscale + Soft Contrast)
         function preprocessSlipForTesseract(file) {
             return new Promise((resolve, reject) => {
                 const img = new Image();
@@ -1252,7 +1383,6 @@
                         const imgData = ctx.getImageData(0, 0, targetW, targetH);
                         const d = imgData.data;
 
-                        // คำนวณความสว่างเฉลี่ยเพื่อตรวจจับสลิปโหมดมืด (Dark Mode)
                         let totalLum = 0;
                         const pixelCount = d.length / 4;
                         for (let i = 0; i < d.length; i += 16) {
@@ -1261,7 +1391,6 @@
                         const avgLum = totalLum / (pixelCount / 4);
                         const isDarkMode = avgLum < 115;
 
-                        // แปลงเป็นขาว-ดำ + ปรับความคมชัดแบบพอดี (ไม่ทำลายสระ/วรรณยุกต์ไทย)
                         const contrast = isDarkMode ? 1.35 : 1.22;
                         const intercept = 128 * (1 - contrast);
 
@@ -1282,13 +1411,11 @@
             });
         }
 
-        // ส่วนที่ 3: Smart Slip Parser แยกยอดเงิน วันที่ เลขท้ายบัตร และรายละเอียดให้อ่านรู้เรื่อง
         function parseSlipOcrText(rawText) {
             const rawLines = String(rawText || "").replace(/\r/g, "\n").split("\n");
             const cleanedLines = rawLines.map(cleanThaiOcrLine).filter(l => l.length > 0);
             const fullCleanText = cleanedLines.join("\n");
 
-            // 1. แยกจำนวนเงินทั้งหมดที่พบ (ตัดค่าธรรมเนียม 0.00 ออก)
             const candidateSet = new Set();
             let primaryAmount = null;
 
@@ -1301,12 +1428,10 @@
                 const matches = [...line.matchAll(numRegex)];
                 for (const m of matches) {
                     const val = parseFloat(m[1].replace(/,/g, ""));
-                    if (val > 0 && val < 10000000) {
-                        if (!isFee) {
-                            candidateSet.add(val);
-                            if (primaryAmount === null && labeledLineRegex.test(line)) {
-                                primaryAmount = val;
-                            }
+                    if (val > 0 && val < 10000000 && !isFee) {
+                        candidateSet.add(val);
+                        if (primaryAmount === null && labeledLineRegex.test(line)) {
+                            primaryAmount = val;
                         }
                     }
                 }
@@ -1317,7 +1442,6 @@
                 primaryAmount = candidateAmounts[0];
             }
 
-            // 2. แยกวันที่ (รองรับทั้งภาษาไทยและอังกฤษ)
             let dateIso = null;
             const thaiMonthMap = {
                 "ม.ค.": 1, "มค": 1, "มกราคม": 1, "jan": 1,
@@ -1361,7 +1485,6 @@
                 }
             }
 
-            // 3. จับคู่เลขท้ายบัตรเครดิต 4 หลักกับ MASTER_CARDS ทั้ง 32 ใบ
             let matchedCardId = null;
             for (const card of MASTER_CARDS) {
                 const cardPattern = new RegExp(`(?:[xX*\\-\\s]|^)${card.last4}(?:\\D|$)`);
@@ -1371,7 +1494,6 @@
                 }
             }
 
-            // 4. ดึงชื่อร้านค้า / ผู้รับโอน / บันทึกช่วยจำให้อ่านรู้เรื่อง
             let noteParts = [];
             const targetHintRegex = /^(?:ไปยัง|ผู้รับ(?:เงิน|โอน)?|ร้านค้า|ชำระให้|บันทึกช่วยจำ|หมายเหตุ|to|merchant|memo|note)\s*[:：]?\s*(.*)$/i;
             const noiseLineRegex = /^(?:โอนเงินสำเร็จ|ชำระเงินสำเร็จ|จ่ายบิลสำเร็จ|ทำรายการสำเร็จ|สลิปโอนเงิน|จำนวนเงิน|ยอดเงิน|ค่าธรรมเนียม|รหัสอ้างอิง|เลขที่อ้างอิง|เลขที่รายการ|รหัสตรวจสอบ|วันเวลา|จาก|บาท|thb|ref\.?|fee|amount|total|successful|promptpay|พร้อมเพย์|สแกนตรวจสอบสลิป|[\d\s,.\-\/:xX*]+)$/i;
@@ -1420,7 +1542,6 @@
             showToast(`เลือกยอดเงิน ${formatBaht(val)} แล้ว`, "success");
         }
 
-        // ส่วนที่ 2: เรียกใช้งาน Tesseract.js v5 (tha+eng)
         async function handleSlipUpload(event) {
             const file = event.target.files?.[0];
             if (!file) return;
@@ -1484,14 +1605,12 @@
                     filledFields.push("รายละเอียด");
                 }
 
-                // แสดงกล่องสรุปผลอ่านสลิปที่อ่านง่าย
                 document.getElementById("slipParsedAmount").textContent = parsed.amount ? formatBaht(parsed.amount) : "ไม่พบยอดชัดเจน";
                 document.getElementById("slipParsedDate").textContent = parsed.dateIso ? formatThaiDateShort(parsed.dateIso) : "ใช้วันที่ปัจจุบัน";
                 document.getElementById("slipParsedCard").textContent = parsed.matchedCardId || "ไม่ระบุเลขท้ายบัตร";
                 document.getElementById("slipParsedNote").textContent = parsed.note || "-";
                 document.getElementById("slipRawTextBox").textContent = parsed.cleanedText || "(ไม่พบข้อความ)";
 
-                // แสดงปุ่มเลือกยอดเงินสำรองหากสลิปมีหลายตัวเลข
                 const chipsBox = document.getElementById("slipAmountChipsBox");
                 const chipsEl = document.getElementById("slipAmountChips");
                 if (parsed.candidateAmounts.length > 1) {
@@ -1528,7 +1647,7 @@
         }
 
         // =========================================================================
-        // 8. MODAL & CRUD HANDLERS
+        // 7. MODAL & CRUD HANDLERS
         // =========================================================================
         function openModal(id) {
             document.getElementById(id)?.classList.remove("hidden");
@@ -1561,6 +1680,7 @@
             const btnCard = document.getElementById("modeBtnCard");
             const btnCash = document.getElementById("modeBtnCash");
             const cardGroup = document.getElementById("txCardFieldGroup");
+            const smsBox = document.getElementById("txSmsQuickBox");
             const title = document.getElementById("txModalTitle");
             const isEdit = Boolean(document.getElementById("txEditId").value);
 
@@ -1568,11 +1688,13 @@
                 btnCard.className = "py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer";
                 btnCash.className = "py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
                 cardGroup.classList.remove("hidden");
+                smsBox?.classList.remove("hidden");
                 title.textContent = isEdit ? "แก้ไขรายการบัตรเครดิต" : "ลงรายการบัตรเครดิต";
             } else {
                 btnCash.className = "py-2 rounded-xl text-xs font-bold bg-white text-emerald-700 shadow-2xs transition cursor-pointer";
                 btnCard.className = "py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
                 cardGroup.classList.add("hidden");
+                smsBox?.classList.add("hidden");
                 title.textContent = isEdit ? "แก้ไขรายการเงินสด" : "ลงรายการเงินสด";
             }
             updateAutoCyclePreview();
@@ -1596,6 +1718,7 @@
             document.getElementById("txAmountInput").value = "";
             document.getElementById("txNoteInput").value = "";
             document.getElementById("txDateInput").value = getTodayIso();
+            document.getElementById("txQuickSmsInput").value = "";
             document.getElementById("slipOcrStatusBox").classList.add("hidden");
             document.getElementById("slipResultPreview").classList.add("hidden");
 
@@ -1613,14 +1736,19 @@
 
             populateTxSelects();
             document.getElementById("txEditId").value = tx.id;
-            document.getElementById("txDateInput").value = tx.date;
             document.getElementById("txAmountInput").value = tx.amount;
             document.getElementById("txNoteInput").value = tx.note || "";
+            document.getElementById("txDateInput").value = tx.date || getTodayIso();
+            document.getElementById("txQuickSmsInput").value = "";
             document.getElementById("slipOcrStatusBox").classList.add("hidden");
+            document.getElementById("slipResultPreview").classList.add("hidden");
 
             const personSelect = document.getElementById("txPersonSelect");
-            if (![...personSelect.options].some(o => o.value === tx.person)) {
-                personSelect.add(new Option(tx.person, tx.person));
+            if (tx.person && !Array.from(personSelect.options).some(o => o.value === tx.person)) {
+                const opt = document.createElement("option");
+                opt.value = tx.person;
+                opt.textContent = tx.person;
+                personSelect.appendChild(opt);
             }
             personSelect.value = tx.person;
 
@@ -1686,9 +1814,289 @@
                 closeModal("confirmModal");
                 renderAll();
                 await persistState();
-                showToast("ลบรายการเรียบร้อยแล้ว", "success");
+                showToast("ลบรายการเรียบร้อยแล้ว", "info");
             };
             openModal("confirmModal");
+        }
+
+        // =========================================================================
+        // 8. BANK SMS / NOTIFICATION PARSER & QUICK IMPORT
+        // =========================================================================
+        let parsedSmsItems = [];
+
+        function parseBankSmsMessage(rawMessage, fallbackDateIso) {
+            const text = String(rawMessage || "").replace(/\s+/g, " ").trim();
+            if (!text) return null;
+
+            // ตัดข้อความเตือน/เบอร์โทรธนาคารท้ายข้อความออกก่อน เพื่อไม่ให้จับเลขท้ายผิดเป็นเบอร์โทร
+            const cleanBody = text
+                .replace(/(?:หากไม่ได้ทำรายการ|หากไม่ได้ใช้|หากท่านไม่ได้ทำรายการ|หากไม่ถูกต้อง|ติดต่อ|สอบถาม|โทร\.?|call|if unauthorized|please call)[\s\S]*$/i, "")
+                .trim();
+
+            // 1. จับคู่บัตรเครดิตจากเลขท้าย 4 หลัก (รองรับ X-4889, x4889, *4889, ลงท้าย 4889 ฯลฯ)
+            let matchedCard = null;
+            const explicitLast4Match = cleanBody.match(/(?:[xX*]{1,4}[\-\s]?|ลงท้าย\s*|หมายเลข\s*[xX*\-\s]*|บัตร\s*[xX*\-\s]*)(\d{4})\b/);
+            if (explicitLast4Match) {
+                matchedCard = MASTER_CARDS.find(c => c.last4 === explicitLast4Match[1]) || null;
+            }
+            if (!matchedCard) {
+                for (const card of MASTER_CARDS) {
+                    const re = new RegExp(`(?:^|\\D)${card.last4}(?:\\D|$)`);
+                    if (re.test(cleanBody)) {
+                        matchedCard = card;
+                        break;
+                    }
+                }
+            }
+
+            // 2. จับคู่จำนวนเงิน (รองรับ THB 1,588.00 / 1,588.00 THB / 1,588.00 บาท / 1,588.00 บ. / ฿1,588.00)
+            let amount = null;
+            const amtPatterns = [
+                /(?:THB|฿|จำนวน(?:เงิน)?|ยอด(?:ใช้จ่าย|ชำระ|เงิน)?)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))/i,
+                /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))\s*(?:THB|บาท|บ\.|฿)/i,
+                /([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/
+            ];
+            for (const pat of amtPatterns) {
+                const m = cleanBody.match(pat);
+                if (m && m[1]) {
+                    const val = parseFloat(m[1].replace(/,/g, ""));
+                    if (Number.isFinite(val) && val > 0) {
+                        amount = Math.round(val * 100) / 100;
+                        break;
+                    }
+                }
+            }
+
+            // 3. จับคู่วันที่ใน SMS (หากมี) ไม่งั้นใช้วันที่เริ่มต้น
+            let dateIso = fallbackDateIso || getTodayIso();
+            const slashDate = cleanBody.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+            if (slashDate) {
+                const d = parseInt(slashDate[1], 10);
+                const m = parseInt(slashDate[2], 10);
+                let y = parseInt(slashDate[3], 10);
+                if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
+                else if (y > 2400) y -= 543;
+                if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
+                    dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                }
+            } else {
+                const thaiMonths = {
+                    "ม.ค.": 1, "ก.พ.": 2, "มี.ค.": 3, "เม.ย.": 4, "พ.ค.": 5, "มิ.ย.": 6,
+                    "ก.ค.": 7, "ส.ค.": 8, "ก.ย.": 9, "ต.ค.": 10, "พ.ย.": 11, "ธ.ค.": 12
+                };
+                const thaiDate = cleanBody.match(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(\d{2,4})/);
+                if (thaiDate) {
+                    const d = parseInt(thaiDate[1], 10);
+                    const m = thaiMonths[thaiDate[2]];
+                    let y = parseInt(thaiDate[3], 10);
+                    if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
+                    else if (y > 2400) y -= 543;
+                    if (m && d >= 1 && d <= 31) {
+                        dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                    }
+                }
+            }
+
+            // 4. แกะชื่อร้านค้า / รายละเอียด (เช่น "ที่ SUSHIRO GH(TH)ONE BANGKOK THB 1,588.00")
+            let merchant = "";
+            const atMatch = cleanBody.match(/(?:ที่|@|\bat)\s+(.+?)(?=\s+(?:THB|฿|จำนวน|ยอด|วันที่|เวลา|เมื่อ|\d{1,3}(?:,\d{3})*\.\d{2})|$)/i);
+            if (atMatch && atMatch[1]) {
+                merchant = atMatch[1].trim();
+            } else {
+                merchant = cleanBody
+                    .replace(/มีการใช้บัตร[^\s]*/gi, "")
+                    .replace(/(?:[xX*]{1,4}[\-\s]?\d{4})/g, "")
+                    .replace(/(?:THB|฿)?\s*[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}\s*(?:THB|บาท|บ\.|฿)?/gi, "")
+                    .replace(/\s+/g, " ")
+                    .trim();
+            }
+
+            if (!amount && !matchedCard) return null;
+
+            return {
+                cardId: matchedCard ? matchedCard.id : MASTER_CARDS[0].id,
+                cardMatched: Boolean(matchedCard),
+                amount: amount || 0,
+                date: dateIso,
+                note: merchant || cleanBody
+            };
+        }
+
+        function applyQuickSmsInTxModal() {
+            const raw = document.getElementById("txQuickSmsInput")?.value || "";
+            const dateFallback = document.getElementById("txDateInput")?.value || getTodayIso();
+            const parsed = parseBankSmsMessage(raw, dateFallback);
+            if (!parsed) {
+                showToast("ไม่พบข้อมูลบัตรหรือยอดเงินในข้อความนี้", "error");
+                return;
+            }
+            if (parsed.cardMatched) {
+                document.getElementById("txCardSelect").value = parsed.cardId;
+            }
+            if (parsed.amount > 0) {
+                document.getElementById("txAmountInput").value = parsed.amount.toFixed(2);
+            }
+            if (parsed.date) {
+                document.getElementById("txDateInput").value = parsed.date;
+            }
+            if (parsed.note) {
+                document.getElementById("txNoteInput").value = parsed.note;
+            }
+            updateAutoCyclePreview();
+            showToast(`ดึงข้อมูลสำเร็จ: ${parsed.cardMatched ? parsed.cardId : "กรุณาเลือกบัตร"} • ${formatBaht(parsed.amount)}`, "success");
+        }
+
+        function onQuickSmsInputPaste() {
+            const raw = document.getElementById("txQuickSmsInput")?.value || "";
+            if (raw.length > 20 && /(?:THB|บาท|บ\.|\.\d{2})/i.test(raw)) {
+                applyQuickSmsInTxModal();
+            }
+        }
+
+        function openSmsImportModal(prefillText = "", prefillPerson = null) {
+            const personSelect = document.getElementById("smsDefaultPerson");
+            const people = sanitizePeopleList(state.people);
+            personSelect.innerHTML = people.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+            if (prefillPerson && people.includes(prefillPerson)) {
+                personSelect.value = prefillPerson;
+            }
+            document.getElementById("smsDefaultDate").value = getTodayIso();
+            document.getElementById("smsRawTextarea").value = prefillText || "";
+            openModal("smsImportModal");
+            parseSmsImportTextarea();
+        }
+
+        async function pasteSmsFromClipboard() {
+            try {
+                const clip = await navigator.clipboard.readText();
+                if (clip) {
+                    document.getElementById("smsRawTextarea").value = clip;
+                    parseSmsImportTextarea();
+                    showToast("วางข้อความจากคลิปบอร์ดแล้ว", "info");
+                }
+            } catch (_) {
+                showToast("กรุณากดวาง (Paste) ลงในช่องข้อความโดยตรง", "info");
+            }
+        }
+
+        function parseSmsImportTextarea() {
+            const raw = document.getElementById("smsRawTextarea")?.value || "";
+            const defaultPerson = document.getElementById("smsDefaultPerson")?.value || DEFAULT_PEOPLE[0];
+            const defaultDate = document.getElementById("smsDefaultDate")?.value || getTodayIso();
+
+            const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+            parsedSmsItems = [];
+
+            for (const line of lines) {
+                const p = parseBankSmsMessage(line, defaultDate);
+                if (p && p.amount > 0) {
+                    parsedSmsItems.push({
+                        ...p,
+                        person: defaultPerson,
+                        cycle: calculateBillingCycle(p.date, "card", p.cardId)
+                    });
+                }
+            }
+
+            renderSmsParsedPreview();
+        }
+
+        function renderSmsParsedPreview() {
+            const container = document.getElementById("smsParsedPreviewList");
+            const badge = document.getElementById("smsParsedCountBadge");
+            const saveBtn = document.getElementById("smsSaveAllBtn");
+            if (!container) return;
+
+            badge.textContent = `${parsedSmsItems.length} รายการ`;
+            saveBtn.disabled = parsedSmsItems.length === 0;
+
+            if (parsedSmsItems.length === 0) {
+                container.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-400">
+                        วางข้อความแจ้งเตือนบัตรเครดิตด้านบน ระบบจะแกะบัตร ยอดเงิน และชื่อร้านให้ทันที
+                    </div>
+                `;
+                return;
+            }
+
+            const people = sanitizePeopleList(state.people);
+            container.innerHTML = parsedSmsItems.map((item, idx) => {
+                const cardOptions = MASTER_CARDS.map(c =>
+                    `<option value="${c.id}" ${c.id === item.cardId ? "selected" : ""}>${c.id} — ${c.name}</option>`
+                ).join("");
+                const personOptions = people.map(p =>
+                    `<option value="${escapeHtml(p)}" ${p === item.person ? "selected" : ""}>${escapeHtml(p)}</option>`
+                ).join("");
+
+                return `
+                    <div class="p-3.5 rounded-2xl bg-violet-50/50 border ${item.cardMatched ? "border-violet-200" : "border-amber-300"} space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-lg bg-violet-600 text-white text-[10px] font-bold">#${idx + 1}</span>
+                                <span class="text-xs font-extrabold text-indigo-700">${formatBaht(item.amount)}</span>
+                                <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 text-[10px] font-bold">รอบบิล ${formatThaiCycle(item.cycle)}</span>
+                                ${!item.cardMatched ? `<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-bold">ไม่พบเลขท้ายบัตร (กรุณาเลือก)</span>` : ""}
+                            </div>
+                            <button type="button" onclick="removeParsedSmsItem(${idx})" class="text-xs font-bold text-rose-500 hover:text-rose-700 cursor-pointer">ลบ</button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <select onchange="updateParsedSmsField(${idx}, 'cardId', this.value)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800">
+                                ${cardOptions}
+                            </select>
+                            <select onchange="updateParsedSmsField(${idx}, 'person', this.value)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800">
+                                ${personOptions}
+                            </select>
+                        </div>
+
+                        <input type="text" value="${escapeHtml(item.note)}" onchange="updateParsedSmsField(${idx}, 'note', this.value)" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800" placeholder="รายละเอียด / ชื่อร้านค้า">
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function updateParsedSmsField(idx, field, value) {
+            if (!parsedSmsItems[idx]) return;
+            parsedSmsItems[idx][field] = value;
+            if (field === "cardId") {
+                parsedSmsItems[idx].cardMatched = true;
+                parsedSmsItems[idx].cycle = calculateBillingCycle(parsedSmsItems[idx].date, "card", value);
+                renderSmsParsedPreview();
+            }
+        }
+
+        function removeParsedSmsItem(idx) {
+            parsedSmsItems.splice(idx, 1);
+            renderSmsParsedPreview();
+        }
+
+        async function saveAllParsedSms() {
+            if (parsedSmsItems.length === 0) return;
+            let lastCycle = selectedCycle;
+
+            for (const item of parsedSmsItems) {
+                const cycle = calculateBillingCycle(item.date, "card", item.cardId);
+                lastCycle = cycle;
+                state.transactions.push({
+                    id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    type: "card",
+                    cardId: item.cardId,
+                    person: item.person,
+                    date: item.date,
+                    cycle,
+                    amount: item.amount,
+                    note: item.note,
+                    createdAt: Date.now()
+                });
+            }
+
+            const count = parsedSmsItems.length;
+            selectedCycle = lastCycle;
+            parsedSmsItems = [];
+            closeModal("smsImportModal");
+            renderAll();
+            await persistState();
+            showToast(`บันทึกจาก SMS สำเร็จ ${count} รายการ!`, "success");
         }
 
         // Card Alias
@@ -2034,6 +2442,14 @@
             openCloudModal,
             saveCustomFirebaseConfig,
             resetFirebaseConfigToDefault,
+            openSmsImportModal,
+            pasteSmsFromClipboard,
+            parseSmsImportTextarea,
+            updateParsedSmsField,
+            removeParsedSmsItem,
+            saveAllParsedSms,
+            applyQuickSmsInTxModal,
+            onQuickSmsInputPaste,
             closeModal
         });
 
@@ -2043,6 +2459,14 @@
         loadLocalState();
         renderAll();
         initFirebaseLiveSync();
+
+        // รองรับการเปิดผ่าน iPhone Shortcuts / ลิงก์อัตโนมัติ เช่น ?sms=...&person=MIX
+        const urlParams = new URLSearchParams(window.location.search);
+        const incomingSms = urlParams.get("sms");
+        if (incomingSms) {
+            openSmsImportModal(incomingSms, urlParams.get("person"));
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
     </script>
 </body>
 </html>
