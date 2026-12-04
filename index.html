@@ -74,7 +74,7 @@
                             <span id="syncStatusText">กำลังเชื่อมต่อ...</span>
                         </span>
                     </div>
-                    <p class="text-[11px] sm:text-xs text-slate-500">บัตรเครดิต 32 ใบ (เรียง A-Z) • 10 คนหลัก (+เพิ่มได้ 5 คน) • SMS & OCR</p>
+                    <p class="text-[11px] sm:text-xs text-slate-500">บัตรเครดิต 32 ใบ (เรียง A-Z) • 10 คนหลัก (+เพิ่มได้ 5 คน) • ผ่อนชำระ • SMS & OCR</p>
                 </div>
             </div>
 
@@ -153,7 +153,7 @@
                 </button>
                 <button type="button" onclick="openAddTransactionModal('card')" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-indigo-200 transition cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    <span>ลงรายการบัตรเครดิต</span>
+                    <span>ลงรายการบัตร / ผ่อน</span>
                 </button>
                 <button type="button" onclick="openAddTransactionModal('cash')" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-emerald-200 transition cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -346,7 +346,7 @@
                                     </div>
                                 </div>
 
-                                <!-- Clickable Candidate Amounts (กรณีมีหลายยอดในสลิป) -->
+                                <!-- Clickable Candidate Amounts -->
                                 <div id="slipAmountChipsBox" class="hidden pt-1.5 border-t border-slate-100">
                                     <div class="text-[10px] font-semibold text-slate-500 mb-1.5">พบตัวเลขยอดเงินหลายจุด (กดเพื่อเลือกใช้ทันที):</div>
                                     <div id="slipAmountChips" class="flex flex-wrap gap-1.5"></div>
@@ -389,14 +389,72 @@
 
                     <!-- Amount -->
                     <div class="w-full space-y-1.5">
-                        <label for="txAmountInput" class="block text-xs font-bold text-slate-700">จำนวนเงิน (บาท)</label>
-                        <input type="number" id="txAmountInput" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-base font-bold text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none">
+                        <label id="txAmountLabel" for="txAmountInput" class="block text-xs font-bold text-slate-700">จำนวนเงิน (บาท)</label>
+                        <input type="number" id="txAmountInput" step="0.01" min="0.01" required oninput="updateInstallmentPreview()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-base font-bold text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none">
+                    </div>
+
+                    <!-- Installment Section (Card Mode Only) -->
+                    <div id="txInstallmentSection" class="w-full rounded-2xl bg-amber-50/70 border border-amber-200/90 p-3.5 space-y-3">
+                        <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                            <div class="flex items-center gap-2.5">
+                                <input type="checkbox" id="txIsInstallment" onchange="toggleInstallmentOptions()" class="w-4 h-4 accent-amber-600 rounded">
+                                <div>
+                                    <div class="text-xs font-bold text-amber-950">ผ่อนชำระ (แบ่งจ่ายรายเดือนอัตโนมัติ)</div>
+                                    <div class="text-[11px] text-amber-700">ระบบจะสร้างรายการลงรอบบิลต่อเนื่องทุกเดือนให้อัตโนมัติ</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-extrabold shrink-0">0% / ผ่อน</span>
+                        </label>
+
+                        <div id="txInstallmentFields" class="hidden space-y-3 pt-2.5 border-t border-amber-200/80">
+                            <!-- Quick Term Presets -->
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-bold text-amber-900 mr-1">เลือกงวดด่วน:</span>
+                                <button type="button" onclick="setInstallmentPreset(3)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-bold transition cursor-pointer">3 งวด</button>
+                                <button type="button" onclick="setInstallmentPreset(6)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-bold transition cursor-pointer">6 งวด</button>
+                                <button type="button" onclick="setInstallmentPreset(10)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-bold transition cursor-pointer">10 งวด</button>
+                                <button type="button" onclick="setInstallmentPreset(12)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-bold transition cursor-pointer">12 งวด</button>
+                                <button type="button" onclick="setInstallmentPreset(24)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-bold transition cursor-pointer">24 งวด</button>
+                            </div>
+
+                            <!-- Total Terms & Start Term -->
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="space-y-1">
+                                    <label for="txInstallmentTotal" class="block text-[11px] font-bold text-amber-950">จำนวนงวดทั้งหมด (เดือน)</label>
+                                    <input type="number" id="txInstallmentTotal" min="2" max="60" value="10" oninput="updateInstallmentPreview()" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-sm font-bold text-slate-900 outline-none focus:border-amber-500">
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="txInstallmentStart" class="block text-[11px] font-bold text-amber-950">เริ่มบันทึกตั้งแต่งวดที่</label>
+                                    <input type="number" id="txInstallmentStart" min="1" max="60" value="1" oninput="updateInstallmentPreview()" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-sm font-bold text-slate-900 outline-none focus:border-amber-500">
+                                </div>
+                            </div>
+
+                            <!-- Amount Input Mode: Total vs Per Month -->
+                            <div class="space-y-1">
+                                <span class="block text-[11px] font-bold text-amber-950">จำนวนเงินที่กรอกด้านบนคือ:</span>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-amber-200 cursor-pointer text-xs font-semibold text-slate-700">
+                                        <input type="radio" name="installmentAmountMode" value="total" checked onchange="updateInstallmentPreview()" class="accent-amber-600">
+                                        <span>ยอดเต็ม (หารเฉลี่ย)</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-amber-200 cursor-pointer text-xs font-semibold text-slate-700">
+                                        <input type="radio" name="installmentAmountMode" value="monthly" onchange="updateInstallmentPreview()" class="accent-amber-600">
+                                        <span>ยอดผ่อนต่องวด</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Live Installment Preview -->
+                            <div id="txInstallmentPreview" class="p-3 rounded-xl bg-white border border-amber-200/90 text-xs text-slate-700 space-y-1">
+                                กรอกจำนวนเงินเพื่อดูตารางงวดผ่อน
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Note (Unlimited multi-line) -->
                     <div class="w-full space-y-1.5">
                         <label for="txNoteInput" class="block text-xs font-bold text-slate-700">รายละเอียด / ชื่อร้านค้า (แสดงเต็มทุกบรรทัด)</label>
-                        <textarea id="txNoteInput" rows="3" placeholder="เช่น ซื้อของใช้, ค่าอาหาร, Shopee..." class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none resize-y"></textarea>
+                        <textarea id="txNoteInput" rows="3" placeholder="เช่น ซื้อของใช้, ค่าอาหาร, ผ่อน iPhone, Shopee..." class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none resize-y"></textarea>
                     </div>
 
                     <!-- Action Buttons -->
@@ -404,7 +462,7 @@
                         <button type="button" onclick="closeModal('transactionModal')" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer">
                             ยกเลิก
                         </button>
-                        <button type="submit" class="px-6 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-200 transition cursor-pointer">
+                        <button type="submit" id="txSubmitBtn" class="px-6 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-200 transition cursor-pointer">
                             บันทึกรายการ
                         </button>
                     </div>
@@ -512,7 +570,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL 5: CONFIRM DELETE ==================== -->
+    <!-- ==================== MODAL 5: CONFIRM DELETE (SUPPORTS INSTALLMENT SERIES) ==================== -->
     <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
         <div class="min-h-full flex items-center justify-center p-4">
             <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-sm p-5 animate-fade-up text-center space-y-4">
@@ -526,9 +584,10 @@
                     <h3 id="confirmTitle" class="text-base font-bold text-slate-900">ยืนยันการลบ</h3>
                     <p id="confirmMessage" class="text-xs text-slate-500 mt-1">คุณต้องการลบรายการนี้ใช่หรือไม่?</p>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button type="button" onclick="closeModal('confirmModal')" class="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">ยกเลิก</button>
-                    <button type="button" id="confirmActionBtn" class="py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">ยืนยันลบ</button>
+                <div class="flex flex-col gap-2">
+                    <button type="button" id="confirmActionBtn" class="w-full py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">ยืนยันลบ</button>
+                    <button type="button" id="confirmSecondaryBtn" class="hidden w-full py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">ลบทุกงวดที่เหลือ</button>
+                    <button type="button" onclick="closeModal('confirmModal')" class="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">ยกเลิก</button>
                 </div>
             </div>
         </div>
@@ -639,7 +698,7 @@
             "ยายน้อย", "ไอซ์", "ปัน", "อาติ๊ด", "บี", "นานา", "ยอด", "ป๋อ", "นะ", "หยก"
         ]);
 
-        // ข้อมูลสำรองล่าสุดของคุณ (ครบทั้ง 35 รายการ + 11 คนรวม Milk)
+        // ข้อมูลสำรองล่าสุดของคุณ (ครบทั้ง 42 รายการ + 11 คนรวม Milk + สถานะ PAN จ่ายแล้ว)
         const INITIAL_BACKUP_STATE = {
             transactions: [
                 { id: "tx_1796381087196_rwwuk", type: "cash", cardId: null, person: "P'AESH", date: "2026-12-18", cycle: "2026-12", amount: 1000, note: "ลูกกอล์ฟ", createdAt: 1796381171685 },
@@ -676,12 +735,21 @@
                 { id: "tx_1796382978040_aaq9w", type: "card", cardId: "KRUNGSRI-8017", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 724, note: "Grab", createdAt: 1796382985575 },
                 { id: "tx_1796383026780_9bgl9", type: "card", cardId: "KRUNGSRI-6129", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 725.26, note: "Hmpro", createdAt: 1796383026780 },
                 { id: "tx_1796383050915_tohy6", type: "card", cardId: "KRUNGSRI-8826", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 205, note: "Seven", createdAt: 1796383050915 },
-                { id: "tx_1796387377889_i4ghj", type: "card", cardId: "UOB-4889", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 1588, note: "Sushiro", createdAt: 1796387377889 }
+                { id: "tx_1796387377889_i4ghj", type: "card", cardId: "UOB-4889", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 1588, note: "Sushiro", createdAt: 1796387377889 },
+                { id: "tx_1796402468786_rtj9n", type: "card", cardId: "UOB-4880", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 2627.19, note: "Train", createdAt: 1796403080532 },
+                { id: "tx_1796402513487_0fy65", type: "card", cardId: "UOB-4889", person: "PAI", date: "2026-12-01", cycle: "2026-12", amount: 1944, note: "OMISE*NgernTidLor", createdAt: 1796402513487 },
+                { id: "tx_1796402553947_30shb", type: "card", cardId: "UOB-4889", person: "PAI", date: "2026-12-04", cycle: "2026-12", amount: 9400, note: "BOSCH SHOP-HUAI KHWANG", createdAt: 1796402553947 },
+                { id: "tx_1796402765080_qsqan", type: "card", cardId: "UOB-4889", person: "PHUKARN", date: "2026-11-28", cycle: "2026-12", amount: 400, note: "LALAMOVE EASYVAN THAIL", createdAt: 1796402765080 },
+                { id: "tx_1796402815902_iwcxr", type: "card", cardId: "UOB-4889", person: "PAI", date: "2026-11-20", cycle: "2026-12", amount: 8360, note: "SINGAPOREAIR", createdAt: 1796402815902 },
+                { id: "tx_1796402938136_upfsf", type: "card", cardId: "UOB-4889", person: "PAI", date: "2026-11-20", cycle: "2026-12", amount: 11364.84, note: "Rop", createdAt: 1796402938136 },
+                { id: "tx_1796402976124_dwhrl", type: "card", cardId: "UOB-4889", person: "MIX", date: "2026-12-04", cycle: "2026-12", amount: 1040, note: "HBOMax help.hbomax.com", createdAt: 1796402976124 }
             ],
             people: ["MIX", "PAI", "LUZERN", "P'AESH", "PHUKARN", "CHERRY", "JINNY", "JOE", "PAN", "MP", "Milk"],
             cardAliases: {},
-            paidStatus: {},
-            updatedAt: 1796387377914
+            paidStatus: {
+                "2026-12__PAN": true
+            },
+            updatedAt: 1796403300234
         };
 
         // บัตรเครดิตครบทั้ง 32 ใบ ตรงตามตารางจริงทุกใบ และเรียงตามตัวอักษร A-Z
@@ -783,6 +851,23 @@
         function getCurrentCycle() {
             const now = new Date();
             return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        }
+
+        function addMonthsToCycle(cycleStr, offsetMonths) {
+            const [y, m] = cycleStr.split("-").map(Number);
+            const d = new Date(y, m - 1 + offsetMonths, 1);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        }
+
+        function addMonthsToIsoDate(dateIso, offsetMonths) {
+            if (!dateIso || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return getTodayIso();
+            const [y, m, d] = dateIso.split("-").map(Number);
+            const targetMonthIdx = m - 1 + offsetMonths;
+            const targetYear = y + Math.floor(targetMonthIdx / 12);
+            const targetMonth = ((targetMonthIdx % 12) + 12) % 12;
+            const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+            const clampedDay = Math.min(d, maxDay);
+            return `${targetYear}-${String(targetMonth + 1).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
         }
 
         function formatBaht(num) {
@@ -900,7 +985,7 @@
                 const cardId = type === "card" ? (normalizeCardId(t.cardId) || MASTER_CARDS[0].id) : null;
                 const date = t.date || getTodayIso();
                 const cycle = t.cycle || calculateBillingCycle(date, type, cardId);
-                return {
+                const record = {
                     id: t.id || `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                     type,
                     cardId,
@@ -911,6 +996,12 @@
                     note: String(t.note || ""),
                     createdAt: t.createdAt || Date.now()
                 };
+                if (t.installmentGroupId) record.installmentGroupId = String(t.installmentGroupId);
+                if (Number.isInteger(t.installmentCurrent) && Number.isInteger(t.installmentTotal)) {
+                    record.installmentCurrent = t.installmentCurrent;
+                    record.installmentTotal = t.installmentTotal;
+                }
+                return record;
             }).filter(t => t.amount > 0);
 
             state = {
@@ -941,7 +1032,6 @@
             } catch (e) {
                 console.warn("localStorage load warning:", e);
             }
-            // โหลดข้อมูลสำรองล่าสุด (35 รายการ + 11 คน) เป็นค่าเริ่มต้นเมื่อยังไม่มีข้อมูลที่ใหม่กว่า
             applyIncomingState(INITIAL_BACKUP_STATE, true);
         }
 
@@ -1062,7 +1152,7 @@
 
             const cyclesSet = new Set([selectedCycle, getCurrentCycle()]);
             const [curY, curM] = selectedCycle.split("-").map(Number);
-            for (let offset = -6; offset <= 6; offset++) {
+            for (let offset = -6; offset <= 12; offset++) {
                 const d = new Date(curY, curM - 1 + offset, 1);
                 cyclesSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
             }
@@ -1080,13 +1170,16 @@
             const cycleTxs = getTransactionsForSelectedCycle();
             const cardTxs = cycleTxs.filter(t => t.type === "card");
             const cashTxs = cycleTxs.filter(t => t.type === "cash");
+            const instCount = cardTxs.filter(t => t.installmentTotal > 1).length;
 
             const cardTotal = cardTxs.reduce((s, t) => s + t.amount, 0);
             const cashTotal = cashTxs.reduce((s, t) => s + t.amount, 0);
             const grandTotal = cardTotal + cashTotal;
 
             document.getElementById("kpiCardTotal").textContent = formatBaht(cardTotal);
-            document.getElementById("kpiCardCount").textContent = `${cardTxs.length} รายการในรอบบิลนี้`;
+            document.getElementById("kpiCardCount").textContent = instCount > 0
+                ? `${cardTxs.length} รายการ (รวมยอดผ่อน ${instCount} รายการ)`
+                : `${cardTxs.length} รายการในรอบบิลนี้`;
             document.getElementById("kpiCashTotal").textContent = formatBaht(cashTotal);
             document.getElementById("kpiCashCount").textContent = `${cashTxs.length} รายการในรอบบิลนี้`;
             document.getElementById("kpiGrandTotal").textContent = formatBaht(grandTotal);
@@ -1106,6 +1199,13 @@
                     : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100";
                 return `<button type="button" onclick="selectBankFilter('${bank}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${cls}">${label}</button>`;
             }).join("");
+        }
+
+        function renderInstallmentBadge(t) {
+            if (t.installmentCurrent && t.installmentTotal) {
+                return `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold">ผ่อน ${t.installmentCurrent}/${t.installmentTotal}</span>`;
+            }
+            return "";
         }
 
         function renderPage1() {
@@ -1167,6 +1267,7 @@
                                 <div class="min-w-0 flex-1 space-y-0.5">
                                     <div class="flex items-center flex-wrap gap-1.5">
                                         <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">${escapeHtml(t.person)}</span>
+                                        ${renderInstallmentBadge(t)}
                                         <span class="text-[11px] text-slate-400">${formatThaiDateShort(t.date)}</span>
                                     </div>
                                     ${t.note ? `<div class="text-xs text-slate-700 note-wrap leading-relaxed pt-0.5">${escapeHtml(t.note)}</div>` : ""}
@@ -1213,7 +1314,7 @@
                         <!-- Quick Add on This Card -->
                         <div class="pt-2 border-t border-slate-100">
                             <button type="button" onclick="openAddTransactionModal('card', '${card.id}')" class="w-full py-2 rounded-xl bg-slate-50 hover:bg-indigo-600 text-slate-700 hover:text-white text-xs font-bold border border-slate-200 hover:border-indigo-600 transition cursor-pointer">
-                                + เพิ่มรายการบัตรนี้
+                                + เพิ่มรายการ / ยอดผ่อนบัตรนี้
                             </button>
                         </div>
                     </article>
@@ -1229,7 +1330,6 @@
             state.people = people;
             const cycleTxs = getTransactionsForSelectedCycle();
 
-            // รวมชื่อคนที่อาจมีรายการค้างอยู่ในรอบบิลนี้ด้วย
             const displayPeople = [...people];
             for (const t of cycleTxs) {
                 if (t.person && !displayPeople.includes(t.person)) {
@@ -1262,6 +1362,7 @@
                                     <div class="min-w-0 flex-1 space-y-1">
                                         <div class="flex items-center flex-wrap gap-1.5">
                                             ${srcBadge}
+                                            ${renderInstallmentBadge(t)}
                                             <span class="text-[11px] text-slate-400">${formatThaiDateShort(t.date)}</span>
                                         </div>
                                         ${t.note ? `<div class="text-xs text-slate-700 note-wrap leading-relaxed">${escapeHtml(t.note)}</div>` : ""}
@@ -1539,6 +1640,7 @@
             if (input) input.value = Number(val).toFixed(2);
             const parsedAmtEl = document.getElementById("slipParsedAmount");
             if (parsedAmtEl) parsedAmtEl.textContent = formatBaht(val);
+            updateInstallmentPreview();
             showToast(`เลือกยอดเงิน ${formatBaht(val)} แล้ว`, "success");
         }
 
@@ -1626,6 +1728,7 @@
 
                 previewBox.classList.remove("hidden");
                 updateAutoCyclePreview();
+                updateInstallmentPreview();
                 percentText.textContent = "100%";
                 progressBar.style.width = "100%";
 
@@ -1647,7 +1750,7 @@
         }
 
         // =========================================================================
-        // 7. MODAL & CRUD HANDLERS
+        // 7. INSTALLMENT HELPERS & MODAL / CRUD HANDLERS
         // =========================================================================
         function openModal(id) {
             document.getElementById(id)?.classList.remove("hidden");
@@ -1675,12 +1778,85 @@
             }
         }
 
+        function getSelectedInstallmentAmountMode() {
+            const checked = document.querySelector('input[name="installmentAmountMode"]:checked');
+            return checked ? checked.value : "total";
+        }
+
+        function setInstallmentPreset(months) {
+            const totalEl = document.getElementById("txInstallmentTotal");
+            const startEl = document.getElementById("txInstallmentStart");
+            if (totalEl) totalEl.value = months;
+            if (startEl && Number(startEl.value) > months) startEl.value = 1;
+            updateInstallmentPreview();
+        }
+
+        function toggleInstallmentOptions() {
+            const isInst = Boolean(document.getElementById("txIsInstallment")?.checked);
+            const fields = document.getElementById("txInstallmentFields");
+            const submitBtn = document.getElementById("txSubmitBtn");
+            const amountLabel = document.getElementById("txAmountLabel");
+
+            if (isInst) {
+                fields?.classList.remove("hidden");
+                if (submitBtn) submitBtn.textContent = "บันทึกรายการผ่อนทั้งหมด";
+            } else {
+                fields?.classList.add("hidden");
+                if (submitBtn) submitBtn.textContent = "บันทึกรายการ";
+                if (amountLabel) amountLabel.textContent = "จำนวนเงิน (บาท)";
+            }
+            updateInstallmentPreview();
+        }
+
+        function updateInstallmentPreview() {
+            const isInst = Boolean(document.getElementById("txIsInstallment")?.checked);
+            const previewEl = document.getElementById("txInstallmentPreview");
+            const amountLabel = document.getElementById("txAmountLabel");
+            if (!isInst || !previewEl) return;
+
+            const mode = getSelectedInstallmentAmountMode();
+            if (amountLabel) {
+                amountLabel.textContent = mode === "monthly"
+                    ? "ยอดผ่อนต่องวด (บาท/เดือน)"
+                    : "ยอดเต็มทั้งหมดก่อนหารงวด (บาท)";
+            }
+
+            const rawAmt = parseFloat(document.getElementById("txAmountInput")?.value || "0");
+            const totalTerms = Math.max(2, Math.min(60, parseInt(document.getElementById("txInstallmentTotal")?.value || "10", 10) || 10));
+            const startTerm = Math.max(1, Math.min(totalTerms, parseInt(document.getElementById("txInstallmentStart")?.value || "1", 10) || 1));
+            const countToCreate = totalTerms - startTerm + 1;
+
+            const dateVal = document.getElementById("txDateInput")?.value || getTodayIso();
+            const cardVal = document.getElementById("txCardSelect")?.value || MASTER_CARDS[0].id;
+            const firstCycle = calculateBillingCycle(dateVal, "card", cardVal);
+            const lastCycle = addMonthsToCycle(firstCycle, countToCreate - 1);
+
+            if (!Number.isFinite(rawAmt) || rawAmt <= 0) {
+                previewEl.innerHTML = `<span class="text-slate-500">กรอกจำนวนเงินเพื่อคำนวณยอดผ่อน ${countToCreate} งวด (${startTerm}/${totalTerms} ถึง ${totalTerms}/${totalTerms})</span>`;
+                return;
+            }
+
+            const perMonth = mode === "monthly"
+                ? Math.round(rawAmt * 100) / 100
+                : Math.round((rawAmt / totalTerms) * 100) / 100;
+            const totalCreatedSum = mode === "monthly"
+                ? Math.round(perMonth * countToCreate * 100) / 100
+                : (startTerm === 1 ? Math.round(rawAmt * 100) / 100 : Math.round(perMonth * countToCreate * 100) / 100);
+
+            previewEl.innerHTML = `
+                <div class="font-bold text-amber-950">จะสร้างอัตโนมัติ ${countToCreate} งวด (งวดที่ ${startTerm}/${totalTerms} ถึง ${totalTerms}/${totalTerms})</div>
+                <div class="text-slate-700">ยอดผ่อนต่องวด: <strong class="text-indigo-700">${formatBaht(perMonth)}</strong> • รวมงวดที่จะสร้าง: <strong>${formatBaht(totalCreatedSum)}</strong></div>
+                <div class="text-[11px] text-slate-500">ตั้งแต่รอบบิล <strong>${formatThaiCycle(firstCycle)}</strong> ถึง <strong>${formatThaiCycle(lastCycle)}</strong></div>
+            `;
+        }
+
         function setTxMode(mode) {
             currentTxMode = mode === "cash" ? "cash" : "card";
             const btnCard = document.getElementById("modeBtnCard");
             const btnCash = document.getElementById("modeBtnCash");
             const cardGroup = document.getElementById("txCardFieldGroup");
             const smsBox = document.getElementById("txSmsQuickBox");
+            const instSection = document.getElementById("txInstallmentSection");
             const title = document.getElementById("txModalTitle");
             const isEdit = Boolean(document.getElementById("txEditId").value);
 
@@ -1689,15 +1865,22 @@
                 btnCash.className = "py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
                 cardGroup.classList.remove("hidden");
                 smsBox?.classList.remove("hidden");
-                title.textContent = isEdit ? "แก้ไขรายการบัตรเครดิต" : "ลงรายการบัตรเครดิต";
+                if (isEdit) instSection?.classList.add("hidden");
+                else instSection?.classList.remove("hidden");
+                title.textContent = isEdit ? "แก้ไขรายการบัตรเครดิต" : "ลงรายการบัตรเครดิต / ผ่อนชำระ";
             } else {
                 btnCash.className = "py-2 rounded-xl text-xs font-bold bg-white text-emerald-700 shadow-2xs transition cursor-pointer";
                 btnCard.className = "py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
                 cardGroup.classList.add("hidden");
                 smsBox?.classList.add("hidden");
+                instSection?.classList.add("hidden");
+                const instCheck = document.getElementById("txIsInstallment");
+                if (instCheck) instCheck.checked = false;
+                toggleInstallmentOptions();
                 title.textContent = isEdit ? "แก้ไขรายการเงินสด" : "ลงรายการเงินสด";
             }
             updateAutoCyclePreview();
+            updateInstallmentPreview();
         }
 
         function updateAutoCyclePreview() {
@@ -1710,6 +1893,7 @@
                     ? `เงินสด ${formatThaiCycle(cycle)}`
                     : `รอบบิล ${formatThaiCycle(cycle)}`;
             }
+            updateInstallmentPreview();
         }
 
         function openAddTransactionModal(mode = "card", preselectedCardId = null) {
@@ -1721,6 +1905,14 @@
             document.getElementById("txQuickSmsInput").value = "";
             document.getElementById("slipOcrStatusBox").classList.add("hidden");
             document.getElementById("slipResultPreview").classList.add("hidden");
+
+            const instCheck = document.getElementById("txIsInstallment");
+            if (instCheck) instCheck.checked = false;
+            document.getElementById("txInstallmentTotal").value = "10";
+            document.getElementById("txInstallmentStart").value = "1";
+            const totalRadio = document.querySelector('input[name="installmentAmountMode"][value="total"]');
+            if (totalRadio) totalRadio.checked = true;
+            toggleInstallmentOptions();
 
             if (preselectedCardId) {
                 const norm = normalizeCardId(preselectedCardId);
@@ -1742,6 +1934,10 @@
             document.getElementById("txQuickSmsInput").value = "";
             document.getElementById("slipOcrStatusBox").classList.add("hidden");
             document.getElementById("slipResultPreview").classList.add("hidden");
+
+            const instCheck = document.getElementById("txIsInstallment");
+            if (instCheck) instCheck.checked = false;
+            toggleInstallmentOptions();
 
             const personSelect = document.getElementById("txPersonSelect");
             if (tx.person && !Array.from(personSelect.options).some(o => o.value === tx.person)) {
@@ -1774,27 +1970,84 @@
                 return;
             }
 
-            const cycle = calculateBillingCycle(date, currentTxMode, cardId);
-            const newRecord = {
-                id: editId || `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                type: currentTxMode,
-                cardId,
-                person,
-                date,
-                cycle,
-                amount: Math.round(amount * 100) / 100,
-                note,
-                createdAt: Date.now()
-            };
+            const firstCycle = calculateBillingCycle(date, currentTxMode, cardId);
+            const isInstallment = !editId && currentTxMode === "card" && Boolean(document.getElementById("txIsInstallment")?.checked);
+
+            if (isInstallment) {
+                const totalTerms = Math.max(2, Math.min(60, parseInt(document.getElementById("txInstallmentTotal")?.value || "10", 10) || 10));
+                const startTerm = Math.max(1, Math.min(totalTerms, parseInt(document.getElementById("txInstallmentStart")?.value || "1", 10) || 1));
+                const mode = getSelectedInstallmentAmountMode();
+                const countToCreate = totalTerms - startTerm + 1;
+
+                const groupId = `inst_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                const baseMonthly = mode === "monthly"
+                    ? Math.round(amount * 100) / 100
+                    : Math.floor((amount / totalTerms) * 100) / 100;
+                const exactTotal = Math.round(amount * 100) / 100;
+
+                let runningSum = 0;
+                for (let i = 0; i < countToCreate; i++) {
+                    const currentTerm = startTerm + i;
+                    let termAmount = baseMonthly;
+                    if (mode === "total" && startTerm === 1 && i === countToCreate - 1) {
+                        termAmount = Math.round((exactTotal - runningSum) * 100) / 100;
+                    }
+                    runningSum = Math.round((runningSum + termAmount) * 100) / 100;
+
+                    state.transactions.push({
+                        id: `tx_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+                        type: "card",
+                        cardId,
+                        person,
+                        date: i === 0 ? date : addMonthsToIsoDate(date, i),
+                        cycle: addMonthsToCycle(firstCycle, i),
+                        amount: termAmount,
+                        note,
+                        installmentGroupId: groupId,
+                        installmentCurrent: currentTerm,
+                        installmentTotal: totalTerms,
+                        createdAt: Date.now() + i
+                    });
+                }
+
+                selectedCycle = firstCycle;
+                closeModal("transactionModal");
+                renderAll();
+                await persistState();
+                showToast(`สร้างรายการผ่อน ${countToCreate} งวด (งวด ${startTerm}/${totalTerms}–${totalTerms}/${totalTerms}) แล้ว!`, "success");
+                return;
+            }
 
             if (editId) {
                 const idx = state.transactions.findIndex(t => t.id === editId);
-                if (idx !== -1) state.transactions[idx] = newRecord;
+                if (idx !== -1) {
+                    const existing = state.transactions[idx];
+                    state.transactions[idx] = {
+                        ...existing,
+                        type: currentTxMode,
+                        cardId,
+                        person,
+                        date,
+                        cycle: firstCycle,
+                        amount: Math.round(amount * 100) / 100,
+                        note
+                    };
+                }
                 showToast("อัปเดตรายการเรียบร้อยแล้ว", "success");
             } else {
-                state.transactions.push(newRecord);
-                selectedCycle = cycle;
-                showToast(`บันทึกลงรอบบิล ${formatThaiCycle(cycle)} แล้ว`, "success");
+                state.transactions.push({
+                    id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    type: currentTxMode,
+                    cardId,
+                    person,
+                    date,
+                    cycle: firstCycle,
+                    amount: Math.round(amount * 100) / 100,
+                    note,
+                    createdAt: Date.now()
+                });
+                selectedCycle = firstCycle;
+                showToast(`บันทึกลงรอบบิล ${formatThaiCycle(firstCycle)} แล้ว`, "success");
             }
 
             closeModal("transactionModal");
@@ -1806,16 +2059,47 @@
             const tx = state.transactions.find(t => t.id === txId);
             if (!tx) return;
 
-            document.getElementById("confirmTitle").textContent = "ยืนยันการลบรายการ";
-            document.getElementById("confirmMessage").textContent = `ต้องการลบรายการของ ${tx.person} จำนวน ${formatBaht(tx.amount)} ใช่หรือไม่?`;
-            const btn = document.getElementById("confirmActionBtn");
-            btn.onclick = async () => {
+            const isInstSeries = Boolean(tx.installmentGroupId && tx.installmentTotal > 1);
+            const remainingCount = isInstSeries
+                ? state.transactions.filter(t => t.installmentGroupId === tx.installmentGroupId && (t.installmentCurrent || 0) >= (tx.installmentCurrent || 0)).length
+                : 1;
+
+            document.getElementById("confirmTitle").textContent = isInstSeries
+                ? `ลบรายการผ่อน (งวด ${tx.installmentCurrent}/${tx.installmentTotal})`
+                : "ยืนยันการลบรายการ";
+            document.getElementById("confirmMessage").textContent = isInstSeries
+                ? `รายการผ่อนของ ${tx.person} งวดละ ${formatBaht(tx.amount)} — เลือกว่าจะลบเฉพาะงวดนี้ หรือลบทุกงวดที่เหลือ (${remainingCount} งวด)`
+                : `ต้องการลบรายการของ ${tx.person} จำนวน ${formatBaht(tx.amount)} ใช่หรือไม่?`;
+
+            const primaryBtn = document.getElementById("confirmActionBtn");
+            const secondaryBtn = document.getElementById("confirmSecondaryBtn");
+
+            primaryBtn.textContent = isInstSeries ? "ลบเฉพาะงวดนี้" : "ยืนยันลบ";
+            primaryBtn.onclick = async () => {
                 state.transactions = state.transactions.filter(t => t.id !== txId);
                 closeModal("confirmModal");
                 renderAll();
                 await persistState();
                 showToast("ลบรายการเรียบร้อยแล้ว", "info");
             };
+
+            if (isInstSeries && remainingCount > 1) {
+                secondaryBtn.classList.remove("hidden");
+                secondaryBtn.textContent = `ลบงวดนี้และงวดที่เหลือทั้งหมด (${remainingCount} งวด)`;
+                secondaryBtn.onclick = async () => {
+                    state.transactions = state.transactions.filter(t =>
+                        !(t.installmentGroupId === tx.installmentGroupId && (t.installmentCurrent || 0) >= (tx.installmentCurrent || 0))
+                    );
+                    closeModal("confirmModal");
+                    renderAll();
+                    await persistState();
+                    showToast(`ลบรายการผ่อนที่เหลือทั้งหมด ${remainingCount} งวดแล้ว`, "info");
+                };
+            } else {
+                secondaryBtn.classList.add("hidden");
+                secondaryBtn.onclick = null;
+            }
+
             openModal("confirmModal");
         }
 
@@ -1828,12 +2112,10 @@
             const text = String(rawMessage || "").replace(/\s+/g, " ").trim();
             if (!text) return null;
 
-            // ตัดข้อความเตือน/เบอร์โทรธนาคารท้ายข้อความออกก่อน เพื่อไม่ให้จับเลขท้ายผิดเป็นเบอร์โทร
             const cleanBody = text
                 .replace(/(?:หากไม่ได้ทำรายการ|หากไม่ได้ใช้|หากท่านไม่ได้ทำรายการ|หากไม่ถูกต้อง|ติดต่อ|สอบถาม|โทร\.?|call|if unauthorized|please call)[\s\S]*$/i, "")
                 .trim();
 
-            // 1. จับคู่บัตรเครดิตจากเลขท้าย 4 หลัก (รองรับ X-4889, x4889, *4889, ลงท้าย 4889 ฯลฯ)
             let matchedCard = null;
             const explicitLast4Match = cleanBody.match(/(?:[xX*]{1,4}[\-\s]?|ลงท้าย\s*|หมายเลข\s*[xX*\-\s]*|บัตร\s*[xX*\-\s]*)(\d{4})\b/);
             if (explicitLast4Match) {
@@ -1849,7 +2131,6 @@
                 }
             }
 
-            // 2. จับคู่จำนวนเงิน (รองรับ THB 1,588.00 / 1,588.00 THB / 1,588.00 บาท / 1,588.00 บ. / ฿1,588.00)
             let amount = null;
             const amtPatterns = [
                 /(?:THB|฿|จำนวน(?:เงิน)?|ยอด(?:ใช้จ่าย|ชำระ|เงิน)?)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))/i,
@@ -1867,7 +2148,6 @@
                 }
             }
 
-            // 3. จับคู่วันที่ใน SMS (หากมี) ไม่งั้นใช้วันที่เริ่มต้น
             let dateIso = fallbackDateIso || getTodayIso();
             const slashDate = cleanBody.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
             if (slashDate) {
@@ -1897,7 +2177,6 @@
                 }
             }
 
-            // 4. แกะชื่อร้านค้า / รายละเอียด (เช่น "ที่ SUSHIRO GH(TH)ONE BANGKOK THB 1,588.00")
             let merchant = "";
             const atMatch = cleanBody.match(/(?:ที่|@|\bat)\s+(.+?)(?=\s+(?:THB|฿|จำนวน|ยอด|วันที่|เวลา|เมื่อ|\d{1,3}(?:,\d{3})*\.\d{2})|$)/i);
             if (atMatch && atMatch[1]) {
@@ -2237,7 +2516,8 @@
                 items.forEach((t, i) => {
                     const card = t.type === "card" ? getCardById(t.cardId) : null;
                     const src = t.type === "cash" ? "เงินสด" : (card ? `${card.id} ${card.name}` : t.cardId);
-                    lines.push(`${i + 1}. [${formatThaiDateShort(t.date)}] ${src}`);
+                    const instTag = (t.installmentCurrent && t.installmentTotal) ? ` [ผ่อน ${t.installmentCurrent}/${t.installmentTotal}]` : "";
+                    lines.push(`${i + 1}. [${formatThaiDateShort(t.date)}] ${src}${instTag}`);
                     if (t.note) lines.push(`   • ${t.note}`);
                     lines.push(`   = ${formatBaht(t.amount)}`);
                 });
@@ -2425,6 +2705,9 @@
             confirmDeleteTransaction,
             setTxMode,
             updateAutoCyclePreview,
+            toggleInstallmentOptions,
+            setInstallmentPreset,
+            updateInstallmentPreview,
             triggerSlipPicker,
             handleSlipUpload,
             applyCandidateAmount,
