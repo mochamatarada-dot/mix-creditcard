@@ -246,7 +246,108 @@
 
         <!-- Amount & Note -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="space-y-1.5">
+          <div id="txCardFieldGroup" class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">เลือกบัตรเครดิต (32 ใบ)</label>
+            <select id="txCardSelect" onchange="updateCalculatedCyclePreview()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">ผู้รับผิดชอบ</label>
+            <select id="txPersonSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">วันที่ทำรายการ</label>
+            <input type="date" id="txDateInput" onchange="updateCalculatedCyclePreview()" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">จำนวนเงิน (บาท)</label>
+            <input type="number" id="txAmountInput" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-extrabold text-base text-indigo-700 focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">รายละเอียด / ชื่อร้านค้า (แสดงเต็มทุกบรรทัด)</label>
+            <textarea id="txNoteInput" rows="2" placeholder="เช่น ค่าอาหาร, Shopee, ผ่อน 0% 3/10..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeTxModal()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-xs">บันทึกรายการ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: CARD ALIAS -->
+  <div id="aliasModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-extrabold text-slate-900">ตั้งชื่อเล่นให้บัตรเครดิต</h3>
+        <button type="button" onclick="closeAliasModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <input type="hidden" id="aliasCardIdInput" />
+        <p id="aliasCardOriginalName" class="font-bold text-indigo-700"></p>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">ชื่อเล่น / หมายเหตุประจำบัตร</label>
+          <input type="text" id="aliasInput" placeholder="เช่น บัตรค่าน้ำมัน, บัตรผ่อนของ..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeAliasModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100">ยกเลิก</button>
+          <button type="button" onclick="saveCardAlias()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-extrabold hover:bg-indigo-700">บันทึกชื่อเล่น</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: PEOPLE MANAGER -->
+  <div id="peopleModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">จัดการรายชื่อผู้รับผิดชอบ &amp; จัดลำดับ</h3>
+          <p id="peopleQuotaHint" class="text-[11px] text-slate-500">10 รายชื่อหลัก + เพิ่มได้อีก 5 คน</p>
+        </div>
+        <button type="button" onclick="closePeopleModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto custom-scroll flex-1">
+        <div class="flex gap-2">
+          <input type="text" id="newPersonNameInput" placeholder="พิมพ์ชื่อคนใหม่ (เพิ่มได้อีกสูงสุด 5 คน)..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-indigo-500" />
+          <button type="button" onclick="addNewPerson()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shrink-0">+ เพิ่มชื่อ</button>
+        </div>
+
+        <div id="peopleManagerList" class="space-y-2"></div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
+        <button type="button" onclick="resetPeopleToDefault10()" class="px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-bold hover:bg-amber-100">คืนค่า 10 รายชื่อหลัก</button>
+        <button type="button" onclick="closePeopleModal()" class="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-extrabold hover:bg-slate-800">เสร็จสิ้น</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: CLOUD & AI KEY SETTINGS -->
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">ตั้งค่า Cloud Sync &amp; AI อ่านสลิป</h3>
+          <p id="cloudModalStatusDetail" class="text-[11px] text-slate-500">ตรวจสอบสถานะการเชื่อมต่อ</p>
+        </div>
+        <button type="button" onclick="closeCloudModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <div class="space-y-1.5">
           <label class="block font-bold text-slate-700">Gemini API Key (สำหรับระบบอ่านสลิปอัตโนมัติบนเว็บจริง)</label>
           <input type="password" id="geminiApiKeyInput" placeholder="วาง Gemini API Key ที่ขึ้นต้นด้วย AIzaSy... (เว้นว่างได้ถ้าทดสอบใน Canvas)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500" />
           <p class="text-[11px] text-slate-500">* ขอฟรีได้ที่ <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-indigo-600 underline font-semibold">Google AI Studio</a> เพื่อให้ปุ่มอ่านสลิปทำงานได้บน GitHub Pages</p>
@@ -878,133 +979,6 @@
         if (btnText) btnText.textContent = 'อัปโหลดสลิป';
         event.target.value = '';
       }
-    };
-
-    window.clearSavedFirebaseConfig = async function () {
-      localStorage.removeItem(STORAGE_KEYS.FB_CONFIG);
-      const textarea = document.getElementById('firebaseConfigTextarea');
-      if (textarea) textarea.value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-      await initFirebaseSync();
-      showToast('รีเซ็ตกลับไปใช้ค่าเริ่มต้นของโปรเจกต์ mix-creditcard แล้ว');
-    };
-
-    // ==========================================
-    // 6. SLIP OCR READER (GEMINI VISION API)
-    // ==========================================
-    async function callGeminiSlipReader(base64Data, mimeType) {
-      const apiKey = "";
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-      const cardListSummary = MASTER_CARDS.map(c => `${c.id} (${c.name}, ลงท้าย ${c.last4})`).join(', ');
-      const prompt = `อ่านข้อมูลจากรูปสลิปนี้แล้วตอบกลับเป็น JSON ตามรูปแบบที่กำหนดเท่านั้น:
-- amount: จำนวนเงินสุทธิ (ตัวเลขทศนิยม เช่น 1250.50)
-- date: วันที่ทำรายการในรูปแบบ YYYY-MM-DD (ถ้าเป็นปี พ.ศ. ให้แปลงเป็น ค.ศ. เช่น 2569 -> 2026 หากไม่พบให้เว้นว่าง)
-- note: ชื่อร้านค้า ผู้รับเงิน หรือรายละเอียดรายการสั้นๆ
-- matchedCardId: ถ้าในสลิปมีเลขท้ายบัตรเครดิต 4 ตัวตรงกับรายการนี้ [${cardListSummary}] ให้ใส่ id ของบัตรนั้น (เช่น "bbl-9116") ถ้าไม่ตรงหรือเป็นสลิปโอนเงินสดให้ใส่ ""
-- isCashTransfer: true หากเป็นสลิปโอนเงิน/PromptPay ทั่วไป, false หากเป็นสลิปบัตรเครดิต`;
-
-      const payload = {
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: mimeType || "image/png",
-                  data: base64Data
-                }
-              }
-            ]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              amount: { type: "NUMBER" },
-              date: { type: "STRING" },
-              note: { type: "STRING" },
-              matchedCardId: { type: "STRING" },
-              isCashTransfer: { type: "BOOLEAN" }
-            },
-            required: ["amount", "date", "note", "matchedCardId", "isCashTransfer"]
-          }
-        }
-      };
-
-      let delay = 1000;
-      for (let attempt = 0; attempt < 4; attempt++) {
-        try {
-          const response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const result = await response.json();
-          const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!text) throw new Error('Empty AI response');
-          return JSON.parse(text);
-        } catch (err) {
-          if (attempt === 3) throw err;
-          await new Promise(res => setTimeout(res, delay));
-          delay *= 2;
-        }
-      }
-    }
-
-    window.handleSlipUpload = function (event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-
-      const statusText = document.getElementById('slipScanStatusText');
-      const btnText = document.getElementById('slipScanBtnText');
-      if (statusText) statusText.textContent = 'กำลังอ่านข้อมูลจากสลิป กรุณารอสักครู่...';
-      if (btnText) btnText.textContent = 'กำลังอ่าน...';
-
-      const reader = new FileReader();
-      reader.onload = async function (e) {
-        try {
-          const dataUrl = e.target.result;
-          const base64Data = dataUrl.split(',')[1];
-          const mimeType = file.type || 'image/jpeg';
-
-          const extracted = await callGeminiSlipReader(base64Data, mimeType);
-          if (extracted) {
-            if (extracted.amount && extracted.amount > 0) {
-              document.getElementById('txAmountInput').value = extracted.amount;
-            }
-            if (extracted.date && /^\d{4}-\d{2}-\d{2}$/.test(extracted.date)) {
-              document.getElementById('txDateInput').value = extracted.date;
-            }
-            if (extracted.note) {
-              document.getElementById('txNoteInput').value = extracted.note;
-            }
-            if (extracted.matchedCardId) {
-              const normCard = normalizeCardId(extracted.matchedCardId);
-              if (getCardById(normCard)) {
-                document.getElementById('txTypeInput').value = 'card';
-                document.getElementById('txCardFieldGroup').classList.remove('hidden');
-                document.getElementById('txModalTitle').textContent = 'ลงรายการบัตรเครดิต';
-                document.getElementById('txCardSelect').value = normCard;
-              }
-            }
-            updateCalculatedCyclePreview();
-            if (statusText) statusText.textContent = 'อ่านสลิปสำเร็จ! ตรวจสอบชื่อผู้รับผิดชอบแล้วกดบันทึกได้เลย';
-            showToast('อ่านข้อมูลจากสลิปเรียบร้อย');
-          }
-        } catch (err) {
-          console.error('Slip OCR error:', err);
-          if (statusText) statusText.textContent = 'ไม่สามารถอ่านสลิปได้อัตโนมัติ กรุณากรอกข้อมูลเอง';
-          showToast('อ่านสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-        } finally {
-          if (btnText) btnText.textContent = 'อัปโหลดสลิป';
-          event.target.value = '';
-        }
-      };
-      reader.readAsDataURL(file);
     };
 
     // ==========================================
