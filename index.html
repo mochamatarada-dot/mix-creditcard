@@ -45,7 +45,6 @@
       background-color: #f8fafc;
       -webkit-tap-highlight-color: transparent;
     }
-    /* Custom scrollbar hiding for horizontal pills */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -87,7 +86,7 @@
         </div>
       </div>
 
-      <!-- Period Filter (Year & Month starting Dec/2026) + People Manager + Cloud Settings -->
+      <!-- Period Filter (Year & Month starting Dec/2026) + Bulk Card Names + People Manager + Cloud Settings -->
       <div class="flex items-center gap-1 sm:gap-2 shrink-0">
         <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
           <select id="yearFilter" aria-label="เลือกปี" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 px-1 sm:px-1.5 py-1 focus:outline-none cursor-pointer">
@@ -100,6 +99,11 @@
             <option value="12">Dec/2026</option>
           </select>
         </div>
+
+        <button onclick="openBulkCardAliasModal()" title="แก้ชื่อหลังบัตรทั้งหมด 32 ใบ" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold flex items-center gap-1.5 border border-amber-200/80 transition">
+          <i data-lucide="tags" class="w-4 h-4 text-amber-600"></i>
+          <span class="hidden md:inline">แก้ชื่อบัตรทั้งหมด</span>
+        </button>
 
         <button id="openPeopleModalBtn" title="จัดการรายชื่อ & ไอคอน" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
           <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600"></i>
@@ -196,14 +200,21 @@
           <!-- Search input -->
           <div class="relative flex-1 min-w-[180px]">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input type="text" id="cardSearchInput" placeholder="ค้นหาเลขบัตร, ชื่อคน, รายการ..." class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" id="cardSearchInput" placeholder="ค้นหาเลขบัตร, ชื่อต่อท้าย (เช่น M VISA), ชื่อคน..." class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
           </div>
 
-          <!-- Toggle show empty cards -->
-          <label class="inline-flex items-center gap-2 text-xs text-slate-600 font-medium cursor-pointer select-none bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-            <input type="checkbox" id="showAllCardsToggle" checked class="rounded text-indigo-600 focus:ring-indigo-500">
-            <span>แสดงบัตรที่ยังไม่มียอด (32 ใบ)</span>
-          </label>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="openBulkCardAliasModal()" class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-xl border border-amber-200 transition">
+              <i data-lucide="tags" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>แก้ชื่อหลังบัตรทั้งหมด (32 ใบ)</span>
+            </button>
+
+            <!-- Toggle show empty cards -->
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 font-medium cursor-pointer select-none bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+              <input type="checkbox" id="showAllCardsToggle" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+              <span>แสดงบัตรที่ยังไม่มียอด (32 ใบ)</span>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -619,6 +630,42 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: BULK EDIT ALL 32 CARD SUFFIX NAMES (แก้ชื่อบัตรทั้งหมด 32 ใบ) -->
+  <!-- ===================================================================== -->
+  <div id="bulkCardAliasModal" class="fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+            <i data-lucide="tags" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">ตั้งชื่อหน้าบัตรต่อท้ายทั้งหมด (32 ใบ)</h2>
+            <p class="text-[11px] text-slate-500">กรอกชื่อต่อท้าย เช่น <strong>M VISA</strong>, <strong>JCB</strong>, <strong>PLATINUM</strong> แล้วกดบันทึกทีเดียว</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeBulkCardAliasModal()" class="w-8 h-8 rounded-full bg-slate-200/70 hover:bg-slate-300 flex items-center justify-center text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="bulkCardAliasList" class="p-4 overflow-y-auto space-y-2 flex-1 bg-slate-50/50">
+        <!-- Populated dynamically with all 32 cards -->
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-white flex items-center justify-end gap-2">
+        <button type="button" onclick="closeBulkCardAliasModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+          ยกเลิก
+        </button>
+        <button type="button" onclick="saveAllBulkCardAliases()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          บันทึกชื่อบัตรทั้งหมด (ซิงค์เรียลไทม์)
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
     <div id="toastContent" class="px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2">
@@ -638,6 +685,41 @@
     // =========================================================================
     // 1. MASTER CREDIT CARD DATA (Exact Table from Image, Sorted Alphabetically)
     // =========================================================================
+    const DEFAULT_CARD_ALIASES = {
+      'BBL-9116': 'M VISA',
+      'BBL-4124': 'AIRASIA',
+      'BBL-1118': 'TRAVEL',
+      'ICBC-2989': 'HORO1',
+      'ICBC-2971': 'HORO2',
+      'ICBC-1630': 'CHINA',
+      'TTB-9993': 'ABSOLUTE',
+      'TTB-8334': 'FAST',
+      'TTB-1288': 'SMART',
+      'AEON-2109': 'PRIMO',
+      'AEON-1207': 'WELLNESS',
+      'AEON-1808': 'RABBIT',
+      'KRUNGSRI-8017': 'JCB',
+      'KRUNGSRI-5388': 'THE 1',
+      'KRUNGSRI-6129': 'HMPRO',
+      'KRUNGSRI-6841': 'VISA',
+      'KRUNGSRI-8826': 'NOW',
+      'KRUNGSRI-2342': 'LADY',
+      'KRUNGSRI-1489': 'FIRST',
+      'KTC-8095': 'VECHTHANI',
+      'KTC-2438': 'MASTER CARD',
+      'KTC-1107': 'JCB',
+      'UOB-4889': 'PRIVIMILE',
+      'UOB-7589': 'PREMIER',
+      'UOB-5923': 'SIMPLE',
+      'UOB-0679': 'WORLD',
+      'UOB-6474': 'LAZADA',
+      'UOB-4880': 'ZENITH',
+      'KBANK-4004': 'SHOPEE',
+      'KBANK-5521': 'PLUSTINUM',
+      'KBANK-7174': 'PASSION',
+      'KBANK-3312': 'LINE'
+    };
+
     const MASTER_CARDS = [
       { id: 'AEON-1207', bank: 'AEON', name: 'AEON-1207', closingDay: 10, dueDay: 2 },
       { id: 'AEON-1808', bank: 'AEON', name: 'AEON-1808', closingDay: 10, dueDay: 2 },
@@ -727,30 +809,28 @@
     const STORAGE_CARD_ALIASES_KEY = 'mix_creditcard_card_aliases_v1';
 
     let state = {
-      activePage: 'cards',        // 'cards' | 'people'
-      selectedYear: 2026,         // Starts at 2026
-      selectedMonth: 12,          // 1-12, or 'ALL' (Starts at 12 = Dec/2026)
+      activePage: 'cards',
+      selectedYear: 2026,
+      selectedMonth: 12,
       selectedBank: 'ALL',
       selectedPersonFilter: 'ALL',
       searchQuery: '',
       showAllCards: true,
       transactions: [],
       customPeople: [],
-      cardPaidMap: {},            // { "2026-12_BBL-9116": { paid: true, paidAt: "..." } }
-      personPaidMap: {},          // { "2026-12_p_pai": { paid: true, paidAt: "..." } }
-      peopleOrder: [],            // Array of person IDs in preferred display order
-      cardAliases: {},            // { "BBL-9116": "ชื่อต่อท้ายบัตร" }
+      cardPaidMap: {},
+      personPaidMap: {},
+      peopleOrder: [],
+      cardAliases: { ...DEFAULT_CARD_ALIASES },
       selectedNewIconIdx: 0,
       user: null,
       isCloudConnected: false
     };
 
-    // Firebase variables
     let db = null;
     let auth = null;
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'mix-creditcard-app';
 
-    // Load local data helper
     function loadLocalData() {
       try {
         const savedTx = localStorage.getItem(STORAGE_TX_KEY);
@@ -764,7 +844,9 @@
         const savedOrder = localStorage.getItem(STORAGE_PEOPLE_ORDER_KEY);
         if (savedOrder) state.peopleOrder = JSON.parse(savedOrder);
         const savedAliases = localStorage.getItem(STORAGE_CARD_ALIASES_KEY);
-        if (savedAliases) state.cardAliases = JSON.parse(savedAliases);
+        state.cardAliases = savedAliases
+          ? { ...DEFAULT_CARD_ALIASES, ...JSON.parse(savedAliases) }
+          : { ...DEFAULT_CARD_ALIASES };
       } catch (e) {
         console.warn('Local storage read error:', e);
       }
@@ -783,7 +865,6 @@
       }
     }
 
-    // Check URL hash/query for shared cloud setup link (for PAI)
     function checkIncomingSharedConfig() {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -792,7 +873,6 @@
           const decoded = JSON.parse(decodeURIComponent(atob(setupParam)));
           if (decoded && decoded.firebaseConfig) {
             localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(decoded));
-            // Clean URL cleanly without reload
             window.history.replaceState({}, document.title, window.location.pathname);
           }
         }
@@ -811,7 +891,7 @@
     }
 
     // =========================================================================
-    // 4. BILLING CYCLE CALCULATION ENGINE (กลไกวันตัดรอบบิลรายเดือน + ช่วงวันที่ชัดเจน)
+    // 4. BILLING CYCLE CALCULATION ENGINE
     // =========================================================================
     function formatThaiDayMonth(day, month1to12) {
       return `${day} ${MONTH_NAMES_TH[month1to12 - 1]}`;
@@ -828,7 +908,6 @@
         };
       }
 
-      // Previous month for start of usage window
       let prevMonth = billingMonth - 1;
       let prevYear = billingYear;
       if (prevMonth < 1) {
@@ -842,7 +921,6 @@
       const daysInBillingMonth = new Date(billingYear, billingMonth, 0).getDate();
       const actualClosingDay = Math.min(card.closingDay, daysInBillingMonth);
 
-      // Due date: if dueDay < closingDay, payment falls in the following month
       let dueMonth = billingMonth;
       let dueYear = billingYear;
       const isNextMonthPay = card.dueDay < card.closingDay;
@@ -868,7 +946,7 @@
       if (!txDateStr) return { billingYear: 2026, billingMonth: 12, label: 'Dec/2026', dueText: '' };
       const [yStr, mStr, dStr] = txDateStr.split('-');
       let year = parseInt(yStr, 10);
-      let month = parseInt(mStr, 10); // 1..12
+      let month = parseInt(mStr, 10);
       let day = parseInt(dStr, 10);
 
       if (paymentType === 'cash' || !cardId) {
@@ -890,7 +968,6 @@
         };
       }
 
-      // Check cut-off date
       let bYear = year;
       let bMonth = month;
       const isRolledOver = day > card.closingDay;
@@ -913,7 +990,7 @@
     }
 
     // =========================================================================
-    // 5. FIREBASE REAL-TIME INITIALIZATION (BUILT-IN OR CUSTOM GITHUB CONFIG)
+    // 5. FIREBASE REAL-TIME INITIALIZATION
     // =========================================================================
     const EMBEDDED_FIREBASE_CONFIG = {
       apiKey: "AIzaSyAeTDwyTbQdhPGnUYSLdPPQswYOWNIej3c",
@@ -926,6 +1003,7 @@
     };
 
     async function initFirebase() {
+      loadLocalData();
       try {
         checkIncomingSharedConfig();
         let firebaseConfig = EMBEDDED_FIREBASE_CONFIG;
@@ -940,7 +1018,6 @@
         }
 
         if (!firebaseConfig) {
-          loadLocalData();
           updateSyncStatus('Local Mode (คลิกตั้งค่า Cloud)', false);
           const seedBtn = document.getElementById('seedDemoBtn');
           if (seedBtn) seedBtn.classList.toggle('hidden', state.transactions.length > 0);
@@ -968,7 +1045,6 @@
         });
       } catch (err) {
         console.error('Firebase init error:', err);
-        loadLocalData();
         updateSyncStatus('Local Mode', false);
         renderAll();
       }
@@ -1022,7 +1098,6 @@
         console.error('People snapshot error:', error);
       });
 
-      // Real-time Card Paid Status (Page 1)
       const cardPaidCol = collection(db, 'artifacts', appId, 'public', 'data', 'mix_card_paid');
       onSnapshot(cardPaidCol, (snapshot) => {
         const map = {};
@@ -1035,7 +1110,6 @@
         console.error('Card paid snapshot error:', error);
       });
 
-      // Real-time Person Paid Status (Page 2)
       const personPaidCol = collection(db, 'artifacts', appId, 'public', 'data', 'mix_person_paid');
       onSnapshot(personPaidCol, (snapshot) => {
         const map = {};
@@ -1048,7 +1122,6 @@
         console.error('Person paid snapshot error:', error);
       });
 
-      // Real-time People Display Order (Page 2)
       const metaDoc = doc(db, 'artifacts', appId, 'public', 'data', 'mix_app_meta', 'people_order');
       onSnapshot(metaDoc, (docSnap) => {
         if (docSnap.exists() && Array.isArray(docSnap.data().order)) {
@@ -1059,11 +1132,11 @@
         console.error('People order snapshot error:', error);
       });
 
-      // Real-time Card Suffix Names / Aliases
       const aliasesDoc = doc(db, 'artifacts', appId, 'public', 'data', 'mix_app_meta', 'card_aliases');
       onSnapshot(aliasesDoc, (docSnap) => {
         if (docSnap.exists() && docSnap.data().aliases) {
-          state.cardAliases = docSnap.data().aliases;
+          state.cardAliases = { ...DEFAULT_CARD_ALIASES, ...docSnap.data().aliases };
+          persistLocalData();
           renderAll();
         }
       }, (error) => {
@@ -1080,7 +1153,7 @@
         ? (MASTER_CARDS.find(c => c.id === id)?.name || id)
         : cardOrId.name;
       const suffix = (state.cardAliases[id] || '').trim();
-      return suffix ? `${baseName} (${suffix})` : baseName;
+      return suffix ? `${baseName} ${suffix}` : baseName;
     }
 
     function getAllPeople() {
@@ -1116,7 +1189,6 @@
       const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const tomorrowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 
-      // Check due date in current month & adjacent month boundaries
       const candidates = [
         new Date(now.getFullYear(), now.getMonth(), card.dueDay),
         new Date(now.getFullYear(), now.getMonth() + 1, card.dueDay)
@@ -1239,7 +1311,6 @@
       });
 
       const unpaidToday = dueTodayCards.filter(x => !x.paid);
-      const unpaidTomorrow = dueTomorrowCards.filter(x => !x.paid);
 
       if (dueTodayCards.length === 0 && dueTomorrowCards.length === 0) {
         banner.classList.add('hidden');
@@ -1471,8 +1542,9 @@
                 }">
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <h3 class="text-base font-extrabold font-num text-slate-900 tracking-tight">${card.name}</h3>
-                      ${cardSuffix ? `<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">${cardSuffix}</span>` : ''}
+                      <h3 class="text-base font-extrabold font-num text-slate-900 tracking-tight">
+                        ${card.name}${cardSuffix ? ` <span class="text-indigo-700 font-extrabold">${cardSuffix}</span>` : ''}
+                      </h3>
                       <button onclick="openEditCardAlias('${card.id}')" title="เพิ่ม/แก้ไขชื่อด้านหลังบัตร ${card.name}" class="px-1.5 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 text-[10px] font-semibold flex items-center gap-1 transition">
                         <i data-lucide="tag" class="w-3 h-3"></i>
                         <span>${cardSuffix ? 'แก้ชื่อ' : '+ชื่อหลังบัตร'}</span>
@@ -1831,8 +1903,6 @@
                           </div>
                           <span class="text-xs font-bold font-num text-indigo-700 shrink-0">${formatCurrency(sub)}</span>
                         </div>
-                          <span class="text-xs font-bold font-num text-indigo-700">${formatCurrency(sub)}</span>
-                        </div>
                         <div class="divide-y divide-slate-100">
                           ${txsOnCard.map(t => `
                             <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
@@ -1929,9 +1999,6 @@
       container.innerHTML = html;
     }
 
-    // =========================================================================
-    // 9. FORM DROPDOWNS & PEOPLE MANAGER RENDERING
-    // =========================================================================
     function renderCardDropdown() {
       const select = document.getElementById('cardSelect');
       if (!select) return;
@@ -2011,7 +2078,7 @@
     }
 
     // =========================================================================
-    // 10. IMAGE COMPRESSION & GEMINI AI SLIP READER (อ่านสลิป + เก็บรูปสลิป)
+    // 10. IMAGE COMPRESSION & GEMINI AI SLIP READER
     // =========================================================================
     function compressSlipImage(file, maxWidth = 600, quality = 0.72) {
       return new Promise((resolve, reject) => {
@@ -2165,6 +2232,76 @@ Extract the following details accurately in JSON:
     // =========================================================================
     // 11. CRUD OPERATIONS (SAVE, EDIT, DELETE, SEED)
     // =========================================================================
+    window.setEntryMode = function(mode) {
+      const manualBtn = document.getElementById('modeManualBtn');
+      const slipBtn = document.getElementById('modeSlipBtn');
+      const scannerPanel = document.getElementById('slipScannerPanel');
+
+      if (mode === 'slip') {
+        scannerPanel.classList.remove('hidden');
+        slipBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-indigo-600 shadow-xs flex items-center justify-center gap-1.5 transition';
+        manualBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition';
+      } else {
+        scannerPanel.classList.add('hidden');
+        manualBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-indigo-600 shadow-xs flex items-center justify-center gap-1.5 transition';
+        slipBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition';
+      }
+      lucide.createIcons();
+    };
+
+    window.openAddModal = function() {
+      document.getElementById('expenseModalTitle').textContent = 'บันทึกรายจ่ายใหม่';
+      document.getElementById('editExpenseId').value = '';
+      document.getElementById('expenseForm').reset();
+      clearAttachedSlip();
+      setEntryMode('manual');
+
+      const cardRadio = document.querySelector('input[name="paymentType"][value="card"]');
+      if (cardRadio) cardRadio.checked = true;
+      togglePaymentType();
+
+      const defaultMonth = state.selectedMonth === 'ALL' ? 12 : state.selectedMonth;
+      const defaultDate = `${state.selectedYear}-${String(defaultMonth).padStart(2, '0')}-04`;
+      document.getElementById('txDateInput').value = defaultDate;
+
+      selectFormPerson(getAllPeople()[0].id);
+      renderCardDropdown();
+      updateBillingPreview();
+      document.getElementById('expenseModal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.closeAddModal = function() {
+      document.getElementById('expenseModal').classList.add('hidden');
+    };
+
+    window.openAddModalForCard = function(cardId) {
+      openAddModal();
+      const cardRadio = document.querySelector('input[name="paymentType"][value="card"]');
+      if (cardRadio) cardRadio.checked = true;
+      togglePaymentType();
+      document.getElementById('cardSelect').value = cardId;
+      updateBillingPreview();
+    };
+
+    window.openAddModalForPerson = function(personId) {
+      openAddModal();
+      selectFormPerson(personId);
+    };
+
+    window.openCashSlipModal = function() {
+      openAddModal();
+      const cashRadio = document.querySelector('input[name="paymentType"][value="cash"]');
+      if (cashRadio) cashRadio.checked = true;
+      togglePaymentType();
+      setEntryMode('slip');
+    };
+
+    window.openCashSlipModalForPerson = function(personId) {
+      openCashSlipModal();
+      selectFormPerson(personId);
+    };
+
     window.saveExpense = async function(e) {
       e.preventDefault();
       const editId = document.getElementById('editExpenseId').value;
@@ -2407,7 +2544,7 @@ Extract the following details accurately in JSON:
       state.cardPaidMap[key] = payload;
       persistLocalData();
       renderAll();
-      showToast(nextPaid ? `บันทึกว่าจ่ายบัตร ${cardId} แล้ว ✓` : `ยกเลิกสถานะจ่ายบัตร ${cardId}`);
+      showToast(nextPaid ? `บันทึกว่าจ่ายบัตร ${getCardDisplayName(cardId)} แล้ว ✓` : `ยกเลิกสถานะจ่ายบัตร ${getCardDisplayName(cardId)}`);
 
       if (db && state.user) {
         try {
@@ -2450,7 +2587,6 @@ Extract the following details accurately in JSON:
       const targetIdx = idx + direction;
       if (targetIdx < 0 || targetIdx >= currentList.length) return;
 
-      // Swap positions
       [currentList[idx], currentList[targetIdx]] = [currentList[targetIdx], currentList[idx]];
       state.peopleOrder = currentList;
       persistLocalData();
@@ -2468,12 +2604,12 @@ Extract the following details accurately in JSON:
       }
     };
 
+    // Single Card Alias Edit Modal
     window.openEditCardAlias = function(cardId) {
       const card = MASTER_CARDS.find(c => c.id === cardId);
       if (!card) return;
       const existing = state.cardAliases[cardId] || '';
 
-      // Create lightweight inline modal for editing suffix name after credit card
       let modal = document.getElementById('cardAliasModal');
       if (!modal) {
         modal = document.createElement('div');
@@ -2486,30 +2622,33 @@ Extract the following details accurately in JSON:
         <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-5 space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-base font-extrabold text-slate-900">ตั้งชื่อด้านหลังบัตร ${card.name}</h3>
-              <p class="text-xs text-slate-500">แสดงต่อท้ายชื่อบัตรและอัปเดตเรียลไทม์ทุกเครื่อง</p>
+              <h3 class="text-base font-extrabold text-slate-900">ตั้งชื่อหน้าบัตรต่อท้าย ${card.name}</h3>
+              <p class="text-xs text-slate-500">เช่น BBL-9116 M VISA (อัปเดตเรียลไทม์ทุกเครื่อง)</p>
             </div>
             <button type="button" onclick="document.getElementById('cardAliasModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อต่อท้าย (เช่น ชื่อเจ้าของบัตร, บัตรหลัก, บัตรเสริม)</label>
-            <input type="text" id="cardAliasInput" maxlength="25" value="${existing.replace(/"/g, '&quot;')}" placeholder="เช่น MIX, PAI, บัตรหลัก..." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อหน้าบัตรต่อท้าย (เช่น M VISA, PLATINUM, JCB)</label>
+            <input type="text" id="cardAliasInput" maxlength="30" value="${existing.replace(/"/g, '&quot;')}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCardAlias('${card.id}', this.value);}" placeholder="เช่น M VISA" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           </div>
           <div class="flex gap-2">
             <button type="button" onclick="saveCardAlias('${card.id}', '')" class="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">
               ลบชื่อออก
             </button>
             <button type="button" onclick="saveCardAlias('${card.id}', document.getElementById('cardAliasInput').value)" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md">
-              บันทึกชื่อหลังบัตร
+              บันทึกชื่อบัตร
             </button>
           </div>
         </div>
       `;
       modal.classList.remove('hidden');
       lucide.createIcons();
-      setTimeout(() => document.getElementById('cardAliasInput')?.focus(), 50);
+      setTimeout(() => {
+        const inp = document.getElementById('cardAliasInput');
+        if (inp) { inp.focus(); inp.select(); }
+      }, 50);
     };
 
     window.saveCardAlias = async function(cardId, rawSuffix) {
@@ -2527,7 +2666,7 @@ Extract the following details accurately in JSON:
       state.cardAliases = nextAliases;
       persistLocalData();
       renderAll();
-      showToast(suffix ? `อัปเดตชื่อบัตร ${cardId} (${suffix}) แล้ว` : `ลบชื่อต่อท้ายบัตร ${cardId} แล้ว`);
+      showToast(suffix ? `อัปเดตชื่อบัตรเป็น ${cardId} ${suffix} แล้ว ✓` : `ลบชื่อต่อท้ายบัตร ${cardId} แล้ว`);
 
       if (db && state.user) {
         try {
@@ -2537,6 +2676,62 @@ Extract the following details accurately in JSON:
           });
         } catch (err) {
           console.error('Save card alias error:', err);
+        }
+      }
+    };
+
+    // Bulk Edit All 32 Card Suffix Names Modal
+    window.openBulkCardAliasModal = function() {
+      const listEl = document.getElementById('bulkCardAliasList');
+      if (!listEl) return;
+
+      listEl.innerHTML = MASTER_CARDS.map(card => {
+        const bStyle = BANK_STYLES[card.bank] || BANK_STYLES['BBL'];
+        const currentVal = (state.cardAliases[card.id] || '').replace(/"/g, '&quot;');
+        return `
+          <div class="bg-white p-2.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 min-w-[135px]">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white ${bStyle.bg} shrink-0">${card.bank}</span>
+              <span class="text-xs font-extrabold font-num text-slate-900">${card.name}</span>
+            </div>
+            <input type="text" data-card-id="${card.id}" value="${currentVal}" placeholder="พิมพ์ชื่อต่อท้าย เช่น M VISA..." class="bulk-alias-input flex-1 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('bulkCardAliasModal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.closeBulkCardAliasModal = function() {
+      document.getElementById('bulkCardAliasModal').classList.add('hidden');
+    };
+
+    window.saveAllBulkCardAliases = async function() {
+      const inputs = document.querySelectorAll('.bulk-alias-input');
+      const nextAliases = {};
+      inputs.forEach(inp => {
+        const cid = inp.getAttribute('data-card-id');
+        const val = inp.value.trim();
+        if (cid && val) {
+          nextAliases[cid] = val;
+        }
+      });
+
+      state.cardAliases = nextAliases;
+      persistLocalData();
+      closeBulkCardAliasModal();
+      renderAll();
+      showToast('บันทึกชื่อต่อท้ายบัตรทั้งหมดเรียบร้อยแล้ว ✓');
+
+      if (db && state.user) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mix_app_meta', 'card_aliases'), {
+            aliases: nextAliases,
+            updatedAt: new Date().toISOString()
+          });
+        } catch (err) {
+          console.error('Save bulk card aliases error:', err);
         }
       }
     };
@@ -2565,7 +2760,7 @@ Extract the following details accurately in JSON:
     };
 
     // =========================================================================
-    // 12B. SLIP VIEWER MODAL HANDLERS (เปิดดูรูปสลิปขนาดเต็ม)
+    // 12B. SLIP VIEWER MODAL HANDLERS
     // =========================================================================
     window.openSlipViewer = function(txId) {
       const tx = state.transactions.find(t => t.id === txId);
@@ -2587,7 +2782,7 @@ Extract the following details accurately in JSON:
         badge.textContent = 'เงินสด / โอนเงิน';
         badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
       } else {
-        badge.textContent = tx.cardId || 'บัตรเครดิต';
+        badge.textContent = getCardDisplayName(tx.cardId) || 'บัตรเครดิต';
         badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700';
       }
 
@@ -2629,7 +2824,7 @@ Extract the following details accurately in JSON:
     };
 
     // =========================================================================
-    // 12C. CLOUD CONFIG & SHARE LINK HANDLERS (FOR GITHUB PAGES + PAI)
+    // 12C. CLOUD CONFIG & SHARE LINK HANDLERS
     // =========================================================================
     window.openCloudConfigModal = function() {
       const stored = getStoredCloudConfig();
@@ -2650,16 +2845,12 @@ Extract the following details accurately in JSON:
     function parseFlexibleFirebaseConfig(rawText) {
       const trimmed = rawText.trim();
       if (!trimmed) return null;
-      // Extract object literal if user pasted JS snippet like `const firebaseConfig = { ... };`
       const startIdx = trimmed.indexOf('{');
       const endIdx = trimmed.lastIndexOf('}');
       if (startIdx === -1 || endIdx === -1) throw new Error('Invalid format');
       let objStr = trimmed.slice(startIdx, endIdx + 1);
-      // Quote unquoted keys safely so JSON.parse works on standard Firebase snippet
       objStr = objStr.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
-      // Replace single quotes with double quotes
       objStr = objStr.replace(/'/g, '"');
-      // Remove trailing commas
       objStr = objStr.replace(/,\s*}/g, '}');
       return JSON.parse(objStr);
     }
@@ -2817,7 +3008,6 @@ Extract the following details accurately in JSON:
       lucide.createIcons();
     });
 
-    // Boot App
     populateMonthDropdown();
     renderAll();
     initFirebase();
