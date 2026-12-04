@@ -81,6 +81,12 @@
           <span>แก้ชื่อบัตร 32 ใบ</span>
         </button>
 
+        <!-- ปุ่มกู้คืน/กวาดข้อมูลเก่าในเครื่อง -->
+        <button type="button" onclick="scanAndRecoverAllBrowserData()" title="สแกนและกู้คืนข้อมูลที่อาจซ่อนอยู่จากทุกที่ในเบราว์เซอร์นี้" class="px-3 py-2 rounded-xl text-xs font-bold bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100 transition inline-flex items-center gap-1.5">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>กู้คืนข้อมูลในเครื่อง</span>
+        </button>
+
         <!-- ปุ่มสำรองข้อมูลตรงบนแถบหลัก -->
         <button type="button" onclick="exportAllBackupJson()" title="ดาวน์โหลดไฟล์สำรองข้อมูล (.json) เก็บลงเครื่อง" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -599,8 +605,6 @@
     // =========================================================================
     function getBillingCycleInfo(year, month) {
       const thaiMonthsShort = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-      // รอบบิลจ่ายเดือน `month` ปี `year` จะใช้ช่วงวัน 16 เดือนก่อนหน้า ถึง 15 เดือนก่อนหน้าอีกชั้น หรือช่วงเดือนก่อนหน้า
-      // เพื่อให้สอดคล้องกับป้าย (ใช้ พ.ย.-ธ.ค. · จ่าย ม.ค.)
       let prevMonth1 = month - 1;
       let prevYear1 = year;
       if (prevMonth1 < 1) {
@@ -635,18 +639,8 @@
       if (parts.length !== 3) return getCycleKey(state.selectedYear, state.selectedMonth);
       const y = parseInt(parts[0], 10);
       const m = parseInt(parts[1], 10);
-      // คืนรอบบิลตามเดือนที่กรอก (หรือเดือนถัดไปถ้าวันเกินวันที่ 25)
-      const d = parseInt(parts[2], 10);
-      let targetMonth = m;
-      let targetYear = y;
-      if (d >= 26) {
-        targetMonth += 1;
-        if (targetMonth > 12) {
-          targetMonth = 1;
-          targetYear += 1;
-        }
-      }
-      return getCycleKey(targetYear, targetMonth);
+      // ใช้ปี-เดือนตรงตามวันที่ที่กรอกเพื่อไม่ให้รายการเด้งข้ามรอบบิลโดยไม่ตั้งใจ
+      return getCycleKey(y, m);
     }
 
     // =========================================================================
@@ -783,73 +777,81 @@
           state.cardPaidMap = { ...remote.cardPaidMap, ...state.cardPaidMap };
         }
         if (remote.personPaidMap && typeof remote.personPaidMap === 'object') {
-          state.personPaidMap = { ...remote.personPaidMap, ...remote.personPaidMap };
+          state.personPaidMap = { ...remote.personPaidMap, ...state.personPaidMap };
         }
         if (remote.cardAliases && typeof remote.cardAliases === 'object') {
           state.cardAliases = { ...remote.cardAliases, ...state.cardAliases };
         }
 
         saveLocalData();
+        populateYearAndMonthDropdowns();
+        renderAll();
+
+        // หากข้อมูลในเครื่องมีมากกว่าหรือใหม่กว่า Cloud ให้ดันขึ้น Cloud ทันทีเพื่อไม่ให้ข้อมูลหาย
+        if (state.transactions.length > remoteTx.length && cloudDocRef) {
+          await pushStateToCloud(false);
+        }
       } finally {
         isRemoteUpdating = false;
       }
     }
 
-    async function pushStateToCloud(showSuccessToast = false) {
-      saveLocalData();
-      if (!cloudDocRef || isRemoteUpdating) return;
-      try {
-        await setDoc(
-          cloudDocRef,
-          {
-            transactions: state.transactions,
-            customPeople: state.customPeople,
-            peopleOrder: state.peopleOrder,
-            cardPaidMap: state.cardPaidMap,
-            personPaidMap: state.personPaidMap,
-            cardAliases: state.cardAliases,
-            updatedAt: new Date().toISOString()
-          },
-          { merge: true }
-        );
-        if (showSuccessToast) {
-          showToast('ซิงค์ข้อมูลขึ้น Firebase Cloud เรียบร้อยแล้ว ✓');
-        }
-      } catch (err) {
-        console.error('Cloud push error:', err);
-        if (showSuccessToast) {
-          showToast('บันทึกลงเครื่องแล้ว (ตรวจสอบสิทธิ์ Firestore Rules หากยังไม่ขึ้น Cloud)');
-        }
-      }
-    }
-
-    function setSyncBadge(mode, labelText) {
-      const badge = document.getElementById('syncStatusBadge');
-      const dot = document.getElementById('syncStatusDot');
-      const text = document.getElementById('syncStatusText');
-      if (!badge || !dot || !text) return;
-
-      text.textContent = labelText;
-      if (mode === 'live') {
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-      } else {
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200';
-        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-      }
-    }
-
     function getActiveFirebaseConfig() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEYS.FIREBASE_CFG);
-        if (raw) {
-          const parsed = JSON.parse(raw);
+        const saved = localStorage.getItem(STORAGE_KEYS.FIREBASE_CFG);
+        if (saved) {
+          const parsed = JSON.parse(saved);
           if (parsed && parsed.apiKey && parsed.projectId) return parsed;
         }
       } catch (_) {
         // fallback to embedded
       }
       return EMBEDDED_FIREBASE_CONFIG;
+    }
+
+    function setSyncBadge(mode, label) {
+      const badge = document.getElementById('syncStatusBadge');
+      const dot = document.getElementById('syncStatusDot');
+      const text = document.getElementById('syncStatusText');
+      if (!badge || !dot || !text) return;
+
+      if (mode === 'live') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } else if (mode === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+      }
+      text.textContent = label;
+    }
+
+    async function pushStateToCloud(showSuccessToast) {
+      if (isRemoteUpdating) return;
+      if (!cloudDocRef) {
+        if (showSuccessToast) showToast('บันทึกในเครื่องแล้ว (ยังไม่ได้เชื่อมต่อ Cloud)');
+        return;
+      }
+      try {
+        const payload = {
+          transactions: state.transactions,
+          customPeople: state.customPeople,
+          peopleOrder: state.peopleOrder,
+          cardPaidMap: state.cardPaidMap,
+          personPaidMap: state.personPaidMap,
+          cardAliases: state.cardAliases,
+          updatedAt: Date.now()
+        };
+        await setDoc(cloudDocRef, payload, { merge: true });
+        setSyncBadge('live', 'Live Sync');
+        if (showSuccessToast) showToast('ซิงค์ข้อมูลขึ้น Cloud สำเร็จแล้ว ✓');
+      } catch (err) {
+        console.error('pushStateToCloud error:', err);
+        setSyncBadge('error', 'Sync Error');
+        if (showSuccessToast) showToast('ส่งข้อมูลขึ้น Cloud ไม่สำเร็จ กรุณาตรวจสอบ Firebase Rules');
+      }
     }
 
     async function initFirebaseSync() {
@@ -860,49 +862,41 @@
       }
 
       try {
-        const app = initializeApp(cfg);
+        const appName = 'mix_cc_app_' + cfg.projectId;
+        const app = initializeApp(cfg, appName);
         const auth = getAuth(app);
         firestoreDb = getFirestore(app);
-        cloudDocRef = doc(firestoreDb, 'mixCreditcardState', 'sharedRoom');
+        cloudDocRef = doc(firestoreDb, 'artifacts', 'mix-creditcard', 'public', 'data', 'workspace_state');
 
-        try {
-          await signInAnonymously(auth);
-        } catch (authErr) {
-          console.warn('Anonymous sign-in warning:', authErr);
-        }
-
-        onAuthStateChanged(auth, () => {
+        await signInAnonymously(auth);
+        onAuthStateChanged(auth, (user) => {
+          if (!user) return;
+          setSyncBadge('live', 'Live Sync');
           onSnapshot(
             cloudDocRef,
             (snap) => {
-              setSyncBadge('live', 'Live Sync');
               if (snap.exists()) {
-                const data = snap.data();
-                mergeRemotePayload(data);
-                renderAll();
+                mergeRemotePayload(snap.data());
               } else if (state.transactions.length > 0) {
                 pushStateToCloud(false);
               }
             },
             (err) => {
-              console.warn('Firestore snapshot listener:', err);
-              setSyncBadge('local', 'Local Mode');
+              console.error('onSnapshot error:', err);
+              setSyncBadge('error', 'Rules / Auth');
             }
           );
         });
       } catch (err) {
-        console.error('Firebase init failed:', err);
-        setSyncBadge('local', 'Local Mode');
+        console.error('initFirebaseSync error:', err);
+        setSyncBadge('error', 'Cloud Error');
       }
     }
 
-    // =========================================================================
-    // 6. BACKUP EXPORT & IMPORT (JSON FILE)
-    // =========================================================================
     window.exportAllBackupJson = function () {
       try {
-        const payload = {
-          app: 'mix-creditcard',
+        const backupObj = {
+          app: 'Mix creditcard',
           exportedAt: new Date().toISOString(),
           transactions: state.transactions,
           customPeople: state.customPeople,
@@ -911,75 +905,20 @@
           personPaidMap: state.personPaidMap,
           cardAliases: state.cardAliases
         };
-        const jsonStr = JSON.stringify(payload, null, 2);
-        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-        link.href = url;
-        link.download = `mix-creditcard-backup-${stamp}.json`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mix-creditcard-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast(`สำรองข้อมูลเรียบร้อย (${state.transactions.length} รายการ) ✓`);
+        showToast(`ดาวน์โหลดไฟล์สำรอง (${state.transactions.length} รายการ) แล้ว ✓`);
       } catch (err) {
-        console.error('Export JSON error:', err);
-        showToast('ไม่สามารถสร้างไฟล์สำรองได้ กรุณาลองอีกครั้ง');
+        console.error('Export error:', err);
+        showToast('ไม่สามารถสร้างไฟล์สำรองได้');
       }
-    };
-
-    window.triggerImportBackupFile = function () {
-      const input = document.getElementById('importBackupFileInput');
-      if (input) {
-        input.value = '';
-        input.click();
-      }
-    };
-
-    window.handleImportBackupFile = function (event) {
-      const file = event.target && event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async function (e) {
-        try {
-          const text = String(e.target.result || '');
-          const parsed = JSON.parse(text);
-          if (parsed && Array.isArray(parsed.transactions)) {
-            mergeRemotePayload(parsed);
-          } else if (parsed && typeof parsed === 'object') {
-            // รองรับไฟล์สำรองแบบรวม localStorage keys
-            const collectedTx = [];
-            const idSet = new Set(state.transactions.map((t) => String(t.id)));
-            for (const key of Object.keys(parsed)) {
-              try {
-                const val = typeof parsed[key] === 'string' ? JSON.parse(parsed[key]) : parsed[key];
-                if (Array.isArray(val)) {
-                  for (const item of val) {
-                    if (item && item.id && !idSet.has(String(item.id))) {
-                      collectedTx.push(item);
-                      idSet.add(String(item.id));
-                    }
-                  }
-                }
-              } catch (_) {
-                // skip
-              }
-            }
-            if (collectedTx.length > 0) {
-              state.transactions = [...state.transactions, ...collectedTx];
-            }
-          }
-          saveLocalData();
-          await pushStateToCloud(true);
-          renderAll();
-          showToast(`นำเข้าข้อมูลสำเร็จ รวมทั้งหมด ${state.transactions.length} รายการ ✓`);
-        } catch (err) {
-          console.error('Import error:', err);
-          showToast('ไฟล์สำรองไม่ถูกต้องหรือไม่ใช่ไฟล์ JSON');
-        }
-      };
-      reader.readAsText(file);
     };
 
     // =========================================================================
@@ -1050,10 +989,15 @@
 
     function getTransactionsForSelectedCycle() {
       const currentKey = getCycleKey(state.selectedYear, state.selectedMonth);
+      const selectedYearStr = String(state.selectedYear);
+      const selectedMonthStr = String(state.selectedMonth).padStart(2, '0');
+      const ymPrefix = `${selectedYearStr}-${selectedMonthStr}`;
+
       return state.transactions
         .filter((tx) => {
           const txCycle = tx.cycleKey || determineTransactionCycleKey(tx.date);
-          return txCycle === currentKey;
+          const dateMatchesYm = typeof tx.date === 'string' && tx.date.startsWith(ymPrefix);
+          return txCycle === currentKey || dateMatchesYm;
         })
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     }
