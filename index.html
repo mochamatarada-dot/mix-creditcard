@@ -8,7 +8,7 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- Tesseract.js v5 (Slip OCR ภาษาไทย + อังกฤษ ทำงานในเบราว์เซอร์โดยตรง) -->
+    <!-- Tesseract.js v5 (Slip OCR ภาษาไทย + อังกฤษ ทำงานในเบราว์เซอร์โดยตรง ไม่ต้องใช้ API Key) -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
     <!-- Google Fonts: Inter & Prompt -->
@@ -23,12 +23,12 @@
             color: #0f172a;
             -webkit-font-smoothing: antialiased;
         }
+        /* แสดงข้อความรายละเอียดเต็มทุกบรรทัดไม่มีลิมิต */
         .note-wrap {
             white-space: pre-wrap;
             word-break: break-word;
             overflow-wrap: anywhere;
         }
-        /* Custom subtle scrollbar */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -78,7 +78,7 @@
                 </div>
             </div>
 
-            <!-- Action Toolbar (ไม่มีปุ่มล้างข้อมูลเริ่มที่ 0 ตามที่กำหนด) -->
+            <!-- Action Toolbar -->
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="exportBackupJson()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer">
                     <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -282,7 +282,7 @@
                     </div>
 
                     <!-- Tesseract.js v5 Slip OCR Scanner Box -->
-                    <div class="w-full bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="w-full bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3.5 space-y-3">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
@@ -293,7 +293,7 @@
                                 </span>
                                 <div class="min-w-0">
                                     <div class="text-xs font-bold text-indigo-950">อ่านข้อมูลจากสลิป (Tesseract OCR)</div>
-                                    <div class="text-[11px] text-indigo-700">ดึงยอดเงิน วันที่ เลขท้ายบัตร และรายละเอียดอัตโนมัติ</div>
+                                    <div class="text-[11px] text-indigo-700">รองรับสลิปโอนเงิน/รูดบัตร ทั้งโหมดสว่างและโหมดมืด</div>
                                 </div>
                             </div>
                             <button type="button" id="slipUploadBtn" onclick="triggerSlipPicker()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition shrink-0 cursor-pointer">
@@ -302,14 +302,46 @@
                             <input type="file" id="slipFileInput" accept="image/*" class="hidden" onchange="handleSlipUpload(event)">
                         </div>
 
-                        <!-- OCR Progress & Status -->
-                        <div id="slipOcrStatusBox" class="hidden space-y-1.5 pt-1">
-                            <div class="flex items-center justify-between text-[11px] font-semibold text-indigo-800">
+                        <!-- OCR Progress & Readable Result Panel -->
+                        <div id="slipOcrStatusBox" class="hidden space-y-2.5 pt-2 border-t border-indigo-200/70">
+                            <div class="flex items-center justify-between text-[11px] font-semibold text-indigo-900">
                                 <span id="slipOcrStatusText">กำลังเตรียมรูปภาพ...</span>
                                 <span id="slipOcrPercent">0%</span>
                             </div>
                             <div class="w-full h-1.5 bg-indigo-200/80 rounded-full overflow-hidden">
                                 <div id="slipOcrProgressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+                            </div>
+
+                            <!-- Slip Preview + Clean Parsed Summary -->
+                            <div id="slipResultPreview" class="hidden bg-white rounded-2xl border border-indigo-100 p-3 space-y-2.5 shadow-2xs">
+                                <div class="flex items-start gap-3">
+                                    <img id="slipThumbImg" src="" alt="ตัวอย่างสลิป" class="w-16 h-20 object-cover rounded-xl border border-slate-200 shrink-0 bg-slate-100">
+                                    <div class="flex-1 min-w-0 space-y-1 text-xs">
+                                        <div class="font-bold text-slate-900">สรุปข้อมูลที่อ่านได้จากสลิป</div>
+                                        <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
+                                            <span>ยอดเงิน: <strong id="slipParsedAmount" class="text-indigo-700">-</strong></span>
+                                            <span>วันที่: <strong id="slipParsedDate" class="text-slate-800">-</strong></span>
+                                            <span>บัตร: <strong id="slipParsedCard" class="text-slate-800">-</strong></span>
+                                        </div>
+                                        <div class="text-[11px] text-slate-600 note-wrap">
+                                            รายละเอียด: <strong id="slipParsedNote" class="text-slate-800 font-medium">-</strong>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Clickable Candidate Amounts (กรณีมีหลายยอดในสลิป) -->
+                                <div id="slipAmountChipsBox" class="hidden pt-1.5 border-t border-slate-100">
+                                    <div class="text-[10px] font-semibold text-slate-500 mb-1.5">พบตัวเลขยอดเงินหลายจุด (กดเพื่อเลือกใช้ทันที):</div>
+                                    <div id="slipAmountChips" class="flex flex-wrap gap-1.5"></div>
+                                </div>
+
+                                <!-- Collapsible Cleaned OCR Text -->
+                                <details class="pt-1 border-t border-slate-100">
+                                    <summary class="text-[11px] font-semibold text-indigo-600 cursor-pointer select-none hover:underline">
+                                        ดูข้อความทั้งหมดที่อ่านได้จากสลิป
+                                    </summary>
+                                    <pre id="slipRawTextBox" class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 note-wrap max-h-36 overflow-y-auto font-sans leading-relaxed"></pre>
+                                </details>
                             </div>
                         </div>
                     </div>
@@ -495,693 +527,7 @@
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
         // =========================================================================
-        // 1. MASTER DATA: 32 CREDIT CARDS (ตรงตามตารางจริงทุกใบ & เรียง A-Z)
-        // =========================================================================
-        const RAW_MASTER_CARDS = [
-            // BBL
-            { id: "BBL-9116", bank: "BBL", last4: "9116", name: "M VISA", cutoffDay: 10, dueDay: 25 },
-            { id: "BBL-4124", bank: "BBL", last4: "4124", name: "AIRASIA", cutoffDay: 10, dueDay: 25 },
-            { id: "BBL-1118", bank: "BBL", last4: "1118", name: "TRAVEL", cutoffDay: 10, dueDay: 25 },
-            // ICBC
-            { id: "ICBC-2989", bank: "ICBC", last4: "2989", name: "HORO1", cutoffDay: 30, dueDay: 25 },
-            { id: "ICBC-2971", bank: "ICBC", last4: "2971", name: "HORO2", cutoffDay: 30, dueDay: 25 },
-            { id: "ICBC-1630", bank: "ICBC", last4: "1630", name: "CHINA", cutoffDay: 30, dueDay: 25 },
-            // TTB
-            { id: "TTB-9993", bank: "TTB", last4: "9993", name: "ABSOLUTE", cutoffDay: 25, dueDay: 17 },
-            { id: "TTB-8334", bank: "TTB", last4: "8334", name: "FAST", cutoffDay: 25, dueDay: 17 },
-            { id: "TTB-1288", bank: "TTB", last4: "1288", name: "SMART", cutoffDay: 25, dueDay: 17 },
-            // AEON
-            { id: "AEON-2109", bank: "AEON", last4: "2109", name: "PRIMO", cutoffDay: 10, dueDay: 2 },
-            { id: "AEON-1207", bank: "AEON", last4: "1207", name: "WELLNESS", cutoffDay: 10, dueDay: 2 },
-            { id: "AEON-1808", bank: "AEON", last4: "1808", name: "RABBIT", cutoffDay: 10, dueDay: 2 },
-            // KRUNGSRI
-            { id: "KRUNGSRI-8017", bank: "KRUNGSRI", last4: "8017", name: "JCB", cutoffDay: 12, dueDay: 2 },
-            { id: "KRUNGSRI-5388", bank: "KRUNGSRI", last4: "5388", name: "THE 1", cutoffDay: 15, dueDay: 5 },
-            { id: "KRUNGSRI-6129", bank: "KRUNGSRI", last4: "6129", name: "HMPRO", cutoffDay: 12, dueDay: 2 },
-            { id: "KRUNGSRI-6841", bank: "KRUNGSRI", last4: "6841", name: "VISA", cutoffDay: 12, dueDay: 2 },
-            { id: "KRUNGSRI-8826", bank: "KRUNGSRI", last4: "8826", name: "NOW", cutoffDay: 12, dueDay: 2 },
-            { id: "KRUNGSRI-2342", bank: "KRUNGSRI", last4: "2342", name: "LADY", cutoffDay: 12, dueDay: 2 },
-            { id: "KRUNGSRI-1489", bank: "KRUNGSRI", last4: "1489", name: "FIRST", cutoffDay: 8, dueDay: 28 },
-            // KTC
-            { id: "KTC-8095", bank: "KTC", last4: "8095", name: "VECHTHANI", cutoffDay: 18, dueDay: 3 },
-            { id: "KTC-2438", bank: "KTC", last4: "2438", name: "MASTER CARD", cutoffDay: 18, dueDay: 3 },
-            { id: "KTC-1107", bank: "KTC", last4: "1107", name: "JCB", cutoffDay: 18, dueDay: 3 },
-            // UOB
-            { id: "UOB-4889", bank: "UOB", last4: "4889", name: "PRIVIMILE", cutoffDay: 15, dueDay: 4 },
-            { id: "UOB-7589", bank: "UOB", last4: "7589", name: "PREMIER", cutoffDay: 15, dueDay: 4 },
-            { id: "UOB-5923", bank: "UOB", last4: "5923", name: "SIMPLE", cutoffDay: 15, dueDay: 4 },
-            { id: "UOB-0679", bank: "UOB", last4: "0679", name: "WORLD", cutoffDay: 15, dueDay: 4 },
-            { id: "UOB-6474", bank: "UOB", last4: "6474", name: "LAZADA", cutoffDay: 15, dueDay: 4 },
-            { id: "UOB-4880", bank: "UOB", last4: "4880", name: "ZENITH", cutoffDay: 15, dueDay: 4 },
-            // KBANK
-            { id: "KBANK-4004", bank: "KBANK", last4: "4004", name: "SHOPEE", cutoffDay: 5, dueDay: 20 },
-            { id: "KBANK-5521", bank: "KBANK", last4: "5521", name: "PLUSTINUM", cutoffDay: 5, dueDay: 20 },
-            { id: "KBANK-7174", bank: "KBANK", last4: "7174", name: "PASSION", cutoffDay: 5, dueDay: 20 },
-            { id: "KBANK-3312", bank: "KBANK", last4: "3312", name: "LINE", cutoffDay: 5, dueDay: 20 }
-        ];
-
-        // เรียงลำดับบัตรเครดิตตามตัวอักษร A-Z (ชื่อธนาคาร -> ชื่อบัตร -> รหัสบัตร)
-        const MASTER_CARDS = [...RAW_MASTER_CARDS].sort((a, b) => {
-            const bankCmp = a.bank.localeCompare(b.bank, 'en');
-            if (bankCmp !== 0) return bankCmp;
-            const nameCmp = a.name.localeCompare(b.name, 'en');
-            if (nameCmp !== 0) return nameCmp;
-            return a.id.localeCompare(b.id, 'en');
-        });
-
-        const BANK_COLORS = {
-            AEON: "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200",
-            BBL: "bg-blue-100 text-blue-800 border-blue-200",
-            ICBC: "bg-red-100 text-red-800 border-red-200",
-            KBANK: "bg-emerald-100 text-emerald-800 border-emerald-200",
-            KRUNGSRI: "bg-amber-100 text-amber-800 border-amber-200",
-            KTC: "bg-rose-100 text-rose-800 border-rose-200",
-            TTB: "bg-sky-100 text-sky-800 border-sky-200",
-            UOB: "bg-indigo-100 text-indigo-800 border-indigo-200"
-        };
-
-        // รายชื่อหลัก 10 คน (เพิ่มได้อีกสูงสุด 5 คน = 15 คน)
-        const DEFAULT_PEOPLE = [
-            "MIX", "PAI", "LUZERN", "P'AESH", "PHUKARN",
-            "CHERRY", "JINNY", "JOE", "PAN", "MP"
-        ];
-        const MAX_PEOPLE = 15;
-        const LEGACY_WRONG_NAMES = new Set(["ยายน้อย", "ไอซ์", "ปัน", "อาติ๊ด", "บี", "นานา", "ยอด", "ป๋อ", "นะ", "หยก"]);
-
-        // Firebase Config ของโปรเจกต์ mix-creditcard
-        const DEFAULT_FIREBASE_CONFIG = {
-            apiKey: "AIzaSyAeTDwyTbQdhPGnUYSLdPPQswYOWNIej3c",
-            authDomain: "mix-creditcard.firebaseapp.com",
-            projectId: "mix-creditcard",
-            storageBucket: "mix-creditcard.firebasestorage.app",
-            messagingSenderId: "346663121069",
-            appId: "1:346663121069:web:103cd1b9aca10f0d951624",
-            measurementId: "G-WJHPKMB09W"
-        };
-
-        const THAI_MONTHS = [
-            "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
-            "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
-        ];
-
-        const LOCAL_STORAGE_KEY = "mix_creditcard_state_v4";
-        const CUSTOM_FB_CONFIG_KEY = "mix_creditcard_fb_config_v4";
-
-        // =========================================================================
-        // 2. APPLICATION STATE
-        // =========================================================================
-        let state = {
-            transactions: [],
-            people: [...DEFAULT_PEOPLE],
-            cardAliases: {},
-            paidStatus: {}, // key: `${cycle}__${person}` -> true/false
-            updatedAt: 0
-        };
-
-        let currentTab = 1;
-        let selectedBankFilter = "ALL";
-        let selectedCycle = getTodayCycle();
-        let currentTxMode = "card";
-
-        // Firebase runtime handles
-        let fbApp = null;
-        let fbDb = null;
-        let fbUnsubscribe = null;
-        let isCloudConnected = false;
-        let lastCloudError = "";
-
-        // =========================================================================
-        // 3. HELPER & NORMALIZATION FUNCTIONS
-        // =========================================================================
-        function getTodayIso() {
-            const now = new Date();
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, "0");
-            const d = String(now.getDate()).padStart(2, "0");
-            return `${y}-${m}-${d}`;
-        }
-
-        function getTodayCycle() {
-            const now = new Date();
-            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-        }
-
-        function formatThaiCycle(cycleStr) {
-            if (!cycleStr || !/^\d{4}-\d{2}$/.test(cycleStr)) return cycleStr || "-";
-            const [y, m] = cycleStr.split("-").map(Number);
-            return `${THAI_MONTHS[m - 1]} ${y + 543}`;
-        }
-
-        function formatThaiDateShort(isoDate) {
-            if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "-";
-            const [y, m, d] = isoDate.split("-").map(Number);
-            const shortMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-            return `${d} ${shortMonths[m - 1]} ${String(y + 543).slice(-2)}`;
-        }
-
-        function formatBaht(num) {
-            const val = Number(num) || 0;
-            return "฿" + val.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
-
-        function escapeHtml(str) {
-            return String(str ?? "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
-        }
-
-        // จับคู่รหัสบัตรเก่าทุกรูปแบบให้ตรงกับ MASTER_CARDS ทั้ง 32 ใบ
-        function normalizeCardId(rawId) {
-            if (!rawId) return null;
-            const upper = String(rawId).trim().toUpperCase();
-            const exact = MASTER_CARDS.find(c => c.id === upper);
-            if (exact) return exact.id;
-
-            const digits = upper.match(/\d{4}/);
-            if (digits) {
-                const byLast4 = MASTER_CARDS.find(c => c.last4 === digits[0]);
-                if (byLast4) return byLast4.id;
-            }
-            return null;
-        }
-
-        function getCardById(cardId) {
-            const norm = normalizeCardId(cardId);
-            return MASTER_CARDS.find(c => c.id === norm) || null;
-        }
-
-        // คำนวณรอบบิลอัตโนมัติ (ถ้าวันที่ซื้อ > วันสรุปยอด ปัดไปเดือนถัดไป)
-        function calculateBillingCycle(dateIso, type, cardId) {
-            if (!dateIso || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return selectedCycle;
-            let [y, m, d] = dateIso.split("-").map(Number);
-            if (type === "card") {
-                const card = getCardById(cardId);
-                if (card && d > card.cutoffDay) {
-                    m += 1;
-                    if (m > 12) {
-                        m = 1;
-                        y += 1;
-                    }
-                }
-            }
-            return `${y}-${String(m).padStart(2, "0")}`;
-        }
-
-        // รับประกันว่ารายชื่อหลัก 10 คนอยู่ครบเสมอ + เก็บลำดับเดิม + เพิ่มได้สูงสุด 5 คน
-        function sanitizePeopleList(rawList) {
-            const clean = [];
-            const seen = new Set();
-
-            if (Array.isArray(rawList)) {
-                for (const item of rawList) {
-                    const name = String(item || "").trim();
-                    if (!name || LEGACY_WRONG_NAMES.has(name) || seen.has(name)) continue;
-                    seen.add(name);
-                    clean.push(name);
-                }
-            }
-
-            // เติมรายชื่อหลัก 10 คนที่อาจขาดหายกลับเข้าไปให้ครบเสมอ
-            for (const core of DEFAULT_PEOPLE) {
-                if (!seen.has(core)) {
-                    seen.add(core);
-                    clean.push(core);
-                }
-            }
-
-            return clean.slice(0, MAX_PEOPLE);
-        }
-
-        function normalizeTransaction(tx) {
-            if (!tx || typeof tx !== "object") return null;
-            const amount = Number(tx.amount);
-            if (!Number.isFinite(amount) || amount <= 0) return null;
-
-            const type = tx.type === "cash" ? "cash" : "card";
-            const cardId = type === "card" ? (normalizeCardId(tx.cardId) || MASTER_CARDS[0].id) : null;
-            const date = (tx.date && /^\d{4}-\d{2}-\d{2}$/.test(tx.date)) ? tx.date : getTodayIso();
-            const cycle = (tx.cycle && /^\d{4}-\d{2}$/.test(tx.cycle))
-                ? tx.cycle
-                : calculateBillingCycle(date, type, cardId);
-
-            return {
-                id: String(tx.id || `tx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`),
-                type,
-                cardId,
-                person: String(tx.person || DEFAULT_PEOPLE[0]).trim() || DEFAULT_PEOPLE[0],
-                date,
-                cycle,
-                amount: Math.round(amount * 100) / 100,
-                note: String(tx.note || "").trim(),
-                createdAt: Number(tx.createdAt) || Date.now()
-            };
-        }
-
-        // =========================================================================
-        // 4. STORAGE & FIREBASE LIVE SYNC
-        // =========================================================================
-        function saveLocalState() {
-            try {
-                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
-            } catch (e) {
-                console.warn("LocalStorage save error:", e);
-            }
-        }
-
-        function loadLocalState() {
-            try {
-                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-                if (!raw) return;
-                const parsed = JSON.parse(raw);
-                applyIncomingState(parsed, false);
-            } catch (e) {
-                console.warn("LocalStorage load error:", e);
-            }
-        }
-
-        function applyIncomingState(data, shouldSaveLocal = true) {
-            if (!data || typeof data !== "object") return;
-            const normalizedTxs = Array.isArray(data.transactions)
-                ? data.transactions.map(normalizeTransaction).filter(Boolean)
-                : [];
-
-            state.transactions = normalizedTxs;
-            state.people = sanitizePeopleList(data.people);
-            state.cardAliases = (data.cardAliases && typeof data.cardAliases === "object") ? { ...data.cardAliases } : {};
-            state.paidStatus = (data.paidStatus && typeof data.paidStatus === "object") ? { ...data.paidStatus } : {};
-            state.updatedAt = Number(data.updatedAt) || Date.now();
-
-            if (shouldSaveLocal) saveLocalState();
-        }
-
-        async function persistState() {
-            state.updatedAt = Date.now();
-            saveLocalState();
-
-            if (fbDb && isCloudConnected) {
-                try {
-                    const docRef = doc(fbDb, "mix_creditcard", "workspace_state");
-                    await setDoc(docRef, state);
-                } catch (err) {
-                    console.warn("Cloud write error:", err);
-                    lastCloudError = err.message || "ไม่สามารถเขียนข้อมูลขึ้น Cloud ได้";
-                    setSyncBadge("local", "Local Mode (เขียน Cloud ไม่สำเร็จ)");
-                }
-            }
-        }
-
-        function setSyncBadge(mode, text) {
-            const badge = document.getElementById("syncStatusBadge");
-            const dot = document.getElementById("syncStatusDot");
-            const label = document.getElementById("syncStatusText");
-            if (!badge || !dot || !label) return;
-
-            label.textContent = text;
-            if (mode === "live") {
-                badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
-                dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
-            } else {
-                badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200";
-                dot.className = "w-2 h-2 rounded-full bg-amber-500";
-            }
-        }
-
-        function getActiveFirebaseConfig() {
-            try {
-                const saved = localStorage.getItem(CUSTOM_FB_CONFIG_KEY);
-                if (saved) {
-                    const parsed = JSON.parse(saved);
-                    if (parsed && parsed.apiKey && parsed.projectId) return parsed;
-                }
-            } catch (e) {
-                console.warn("Invalid custom firebase config:", e);
-            }
-            return DEFAULT_FIREBASE_CONFIG;
-        }
-
-        async function initFirebaseLiveSync() {
-            if (fbUnsubscribe) {
-                fbUnsubscribe();
-                fbUnsubscribe = null;
-            }
-            if (fbApp) {
-                try { await deleteApp(fbApp); } catch (_) {}
-                fbApp = null;
-                fbDb = null;
-            }
-
-            isCloudConnected = false;
-            lastCloudError = "";
-            setSyncBadge("local", "กำลังเชื่อมต่อ Cloud...");
-
-            const config = getActiveFirebaseConfig();
-            try {
-                fbApp = initializeApp(config, "mix-creditcard-app-" + Date.now());
-                fbDb = getFirestore(fbApp);
-
-                // พยายาม Anonymous Sign-in (ถ้าเปิดไว้ใน Firebase Console)
-                try {
-                    const auth = getAuth(fbApp);
-                    await signInAnonymously(auth);
-                } catch (authErr) {
-                    // หากยังไม่ได้เปิด Anonymous Auth แต่ Firestore Rules เปิดแบบ public จะยังซิงค์ต่อได้
-                    console.info("Anonymous auth skipped:", authErr.code || authErr.message);
-                }
-
-                const docRef = doc(fbDb, "mix_creditcard", "workspace_state");
-                fbUnsubscribe = onSnapshot(docRef, (snap) => {
-                    isCloudConnected = true;
-                    lastCloudError = "";
-                    setSyncBadge("live", "Live Sync");
-
-                    if (snap.exists()) {
-                        const cloudData = snap.data();
-                        if ((cloudData.updatedAt || 0) >= (state.updatedAt || 0) || state.transactions.length === 0) {
-                            applyIncomingState(cloudData, true);
-                            renderAll();
-                        }
-                    } else if (state.transactions.length > 0) {
-                        // ถ้าบน Cloud ยังว่างอยู่ ให้อัปโหลดข้อมูลในเครื่องขึ้นไปทันที
-                        persistState();
-                    }
-                }, (err) => {
-                    isCloudConnected = false;
-                    lastCloudError = err.message || String(err);
-                    setSyncBadge("local", "Local Mode");
-                    console.warn("Firestore snapshot error:", err);
-                });
-            } catch (err) {
-                isCloudConnected = false;
-                lastCloudError = err.message || String(err);
-                setSyncBadge("local", "Local Mode");
-                console.warn("Firebase init error:", err);
-            }
-        }
-
-        // =========================================================================
-        // 5. CYCLE SELECTOR & KPI CALCULATION
-        // =========================================================================
-        function populateCycleSelector() {
-            const select = document.getElementById("cycleMonthSelect");
-            if (!select) return;
-
-            const [curY, curM] = selectedCycle.split("-").map(Number);
-            const cycles = new Set();
-
-            // สร้างช่วงเดือนย้อนหลัง 12 เดือน และล่วงหน้า 12 เดือน
-            for (let offset = -12; offset <= 12; offset++) {
-                const d = new Date(curY, curM - 1 + offset, 1);
-                cycles.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-            }
-            // รวมรอบบิลที่มีรายการอยู่จริง
-            state.transactions.forEach(t => { if (t.cycle) cycles.add(t.cycle); });
-
-            const sorted = Array.from(cycles).sort();
-            select.innerHTML = sorted.map(c =>
-                `<option value="${c}" ${c === selectedCycle ? "selected" : ""}>รอบบิล ${formatThaiCycle(c)}</option>`
-            ).join("");
-        }
-
-        function getTransactionsForSelectedCycle() {
-            return state.transactions
-                .filter(t => t.cycle === selectedCycle)
-                .sort((a, b) => (b.date.localeCompare(a.date)) || (b.createdAt - a.createdAt));
-        }
-
-        function updateKpis(cycleTxs) {
-            let cardSum = 0, cardCount = 0;
-            let cashSum = 0, cashCount = 0;
-
-            for (const t of cycleTxs) {
-                const amt = Number(t.amount) || 0;
-                if (t.type === "cash") {
-                    cashSum += amt;
-                    cashCount++;
-                } else {
-                    cardSum += amt;
-                    cardCount++;
-                }
-            }
-
-            document.getElementById("kpiCardTotal").textContent = formatBaht(cardSum);
-            document.getElementById("kpiCardCount").textContent = `${cardCount} รายการในรอบบิลนี้`;
-            document.getElementById("kpiCashTotal").textContent = formatBaht(cashSum);
-            document.getElementById("kpiCashCount").textContent = `${cashCount} รายการในรอบบิลนี้`;
-            document.getElementById("kpiGrandTotal").textContent = formatBaht(cardSum + cashSum);
-            document.getElementById("kpiTotalCount").textContent = `รวมทั้งหมด ${cardCount + cashCount} รายการ`;
-        }
-
-        // =========================================================================
-        // 6. RENDER PAGE 1 (CREDIT CARDS A-Z) & PAGE 2 (PEOPLE SUMMARY)
-        // =========================================================================
-        function renderBankFilterPills() {
-            const container = document.getElementById("bankFilterPills");
-            if (!container) return;
-
-            const banks = ["ALL", ...Array.from(new Set(MASTER_CARDS.map(c => c.bank))).sort()];
-            container.innerHTML = banks.map(bank => {
-                const active = selectedBankFilter === bank;
-                const label = bank === "ALL" ? "ทั้งหมด (32 ใบ)" : bank;
-                return `
-                    <button type="button" onclick="selectBankFilter('${bank}')"
-                        class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                            active
-                                ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                                : "bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200"
-                        }">
-                        ${label}
-                    </button>
-                `;
-            }).join("");
-        }
-
-        function renderPage1() {
-            renderBankFilterPills();
-            const grid = document.getElementById("cardsGrid");
-            if (!grid) return;
-
-            const cycleTxs = getTransactionsForSelectedCycle().filter(t => t.type === "card");
-            const search = (document.getElementById("cardSearchInput")?.value || "").trim().toLowerCase();
-            const onlyActive = document.getElementById("onlyActiveCardsToggle")?.checked || false;
-
-            const txByCard = {};
-            for (const tx of cycleTxs) {
-                const cid = normalizeCardId(tx.cardId) || tx.cardId;
-                if (!txByCard[cid]) txByCard[cid] = [];
-                txByCard[cid].push(tx);
-            }
-
-            const filteredCards = MASTER_CARDS.filter(card => {
-                if (selectedBankFilter !== "ALL" && card.bank !== selectedBankFilter) return false;
-                const items = txByCard[card.id] || [];
-                if (onlyActive && items.length === 0) return false;
-
-                if (search) {
-                    const alias = (state.cardAliases[card.id] || "").toLowerCase();
-                    const cardText = `${card.id} ${card.bank} ${card.last4} ${card.name} ${alias}`.toLowerCase();
-                    const itemMatch = items.some(it =>
-                        (it.person || "").toLowerCase().includes(search) ||
-                        (it.note || "").toLowerCase().includes(search) ||
-                        String(it.amount).includes(search)
-                    );
-                    if (!cardText.includes(search) && !itemMatch) return false;
-                }
-                return true;
-            });
-
-            if (filteredCards.length === 0) {
-                grid.innerHTML = `
-                    <div class="col-span-full bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center">
-                        <p class="text-sm font-semibold text-slate-500">ไม่พบบัตรเครดิตที่ตรงกับเงื่อนไขการค้นหา</p>
-                    </div>
-                `;
-                return;
-            }
-
-            grid.innerHTML = filteredCards.map(card => {
-                const items = txByCard[card.id] || [];
-                const total = items.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-                const alias = state.cardAliases[card.id] || "";
-                const bankBadgeClass = BANK_COLORS[card.bank] || "bg-slate-100 text-slate-700 border-slate-200";
-
-                const itemsHtml = items.length === 0
-                    ? `<div class="py-4 text-center text-xs text-slate-400">ยังไม่มีรายการในรอบบิลนี้</div>`
-                    : `<div class="divide-y divide-slate-100">
-                        ${items.map(t => `
-                            <div class="py-2.5 flex items-start justify-between gap-2.5 group">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="px-2 py-0.5 rounded-lg bg-violet-50 text-violet-700 border border-violet-100 text-[11px] font-bold">${escapeHtml(t.person)}</span>
-                                        <span class="text-[11px] text-slate-400">${formatThaiDateShort(t.date)}</span>
-                                    </div>
-                                    ${t.note ? `<p class="mt-1 text-xs text-slate-700 note-wrap leading-relaxed">${escapeHtml(t.note)}</p>` : ""}
-                                </div>
-                                <div class="text-right shrink-0">
-                                    <div class="text-xs font-extrabold text-slate-900">${formatBaht(t.amount)}</div>
-                                    <div class="mt-1 flex items-center justify-end gap-1">
-                                        <button type="button" onclick="editTransaction('${t.id}')" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 transition cursor-pointer">แก้</button>
-                                        <button type="button" onclick="confirmDeleteTransaction('${t.id}')" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition cursor-pointer">ลบ</button>
-                                    </div>
-                                </div>
-                            </div>
-                        `).join("")}
-                    </div>`;
-
-                return `
-                    <article class="bg-white rounded-3xl border ${total > 0 ? "border-indigo-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between transition">
-                        <div>
-                            <!-- Card Header -->
-                            <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${bankBadgeClass}">${escapeHtml(card.bank)}</span>
-                                        <span class="text-sm font-extrabold text-slate-900">${escapeHtml(card.id)}</span>
-                                    </div>
-                                    <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                                        <span class="text-xs font-bold text-slate-600">${escapeHtml(card.name)}</span>
-                                        ${alias ? `<span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">${escapeHtml(alias)}</span>` : ""}
-                                        <button type="button" onclick="openAliasModal('${card.id}')" class="text-[10px] font-semibold text-indigo-600 hover:underline cursor-pointer">
-                                            ${alias ? "แก้ชื่อเล่น" : "+ชื่อเล่น"}
-                                        </button>
-                                    </div>
-                                    <div class="mt-1 text-[11px] text-slate-400">
-                                        สรุปยอดวันที่ <strong class="text-slate-600">${card.cutoffDay}</strong> • วันจ่ายวันที่ <strong class="text-slate-600">${card.dueDay}</strong>
-                                    </div>
-                                </div>
-                                <div class="text-right shrink-0">
-                                    <div class="text-base font-extrabold ${total > 0 ? "text-indigo-700" : "text-slate-400"}">${formatBaht(total)}</div>
-                                    <div class="text-[10px] text-slate-400">${items.length} รายการ</div>
-                                </div>
-                            </div>
-
-                            <!-- Unlimited Items List -->
-                            <div class="mt-1">${itemsHtml}</div>
-                        </div>
-
-                        <!-- Quick Add to This Card -->
-                        <div class="mt-3 pt-2.5 border-t border-slate-100">
-                            <button type="button" onclick="openAddTransactionModal('card', '${card.id}')" class="w-full py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 text-xs font-bold border border-slate-200/80 hover:border-indigo-200 transition cursor-pointer">
-                                + เพิ่มรายการในบัตรนี้
-                            </button>
-                        </div>
-                    </article>
-                `;
-            }).join("");
-        }
-
-        function renderPage2() {
-            const grid = document.getElementById("peopleGrid");
-            if (!grid) return;
-
-            const cycleTxs = getTransactionsForSelectedCycle();
-            const peopleList = sanitizePeopleList(state.people);
-
-            // เผื่อมีชื่อคนในรายการเก่าที่ไม่ได้อยู่ในลิสต์ปัจจุบัน
-            const extraFromTx = [];
-            cycleTxs.forEach(t => {
-                if (t.person && !peopleList.includes(t.person) && !extraFromTx.includes(t.person)) {
-                    extraFromTx.push(t.person);
-                }
-            });
-            const allDisplayPeople = [...peopleList, ...extraFromTx];
-
-            grid.innerHTML = allDisplayPeople.map((person, index) => {
-                const items = cycleTxs.filter(t => t.person === person);
-                const cardSum = items.filter(t => t.type === "card").reduce((s, t) => s + t.amount, 0);
-                const cashSum = items.filter(t => t.type === "cash").reduce((s, t) => s + t.amount, 0);
-                const grandSum = cardSum + cashSum;
-
-                const paidKey = `${selectedCycle}__${person}`;
-                const isPaid = Boolean(state.paidStatus[paidKey]);
-
-                const itemsHtml = items.length === 0
-                    ? `<div class="py-5 text-center text-xs text-slate-400">ยังไม่มีรายการในรอบบิลนี้</div>`
-                    : `<div class="divide-y divide-slate-100">
-                        ${items.map(t => {
-                            const card = t.type === "card" ? getCardById(t.cardId) : null;
-                            const cardLabel = t.type === "cash"
-                                ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">เงินสด</span>`
-                                : `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">${escapeHtml(card ? `${card.id} ${card.name}` : (t.cardId || "บัตรเครดิต"))}</span>`;
-                            return `
-                                <div class="py-2.5 flex items-start justify-between gap-2.5">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                            ${cardLabel}
-                                            <span class="text-[11px] text-slate-400">${formatThaiDateShort(t.date)}</span>
-                                        </div>
-                                        ${t.note ? `<p class="mt-1 text-xs text-slate-700 note-wrap leading-relaxed">${escapeHtml(t.note)}</p>` : ""}
-                                    </div>
-                                    <div class="text-right shrink-0">
-                                        <div class="text-xs font-extrabold text-slate-900">${formatBaht(t.amount)}</div>
-                                        <div class="mt-1 flex items-center justify-end gap-1">
-                                            <button type="button" onclick="editTransaction('${t.id}')" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 cursor-pointer">แก้</button>
-                                            <button type="button" onclick="confirmDeleteTransaction('${t.id}')" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 cursor-pointer">ลบ</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            `;
-                        }).join("")}
-                    </div>`;
-
-                return `
-                    <article class="bg-white rounded-3xl border ${isPaid ? "border-emerald-300 bg-emerald-50/20" : grandSum > 0 ? "border-violet-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between">
-                        <div>
-                            <!-- Person Header -->
-                            <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
-                                <div class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0 shadow-xs">
-                                        ${index + 1}
-                                    </span>
-                                    <div class="min-w-0">
-                                        <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(person)}</h3>
-                                        <div class="text-[11px] text-slate-500">
-                                            บัตร ${formatBaht(cardSum)} • สด ${formatBaht(cashSum)}
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="text-right shrink-0">
-                                    <div class="text-base font-extrabold ${isPaid ? "text-emerald-600" : grandSum > 0 ? "text-violet-700" : "text-slate-400"}">${formatBaht(grandSum)}</div>
-                                    <div class="text-[10px] font-semibold ${isPaid ? "text-emerald-600" : "text-slate-400"}">
-                                        ${isPaid ? "✓ จ่ายแล้ว" : `${items.length} รายการ`}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Unlimited Items List -->
-                            <div class="mt-1">${itemsHtml}</div>
-                        </div>
-
-                        <!-- Actions: Copy LINE & Mark Paid -->
-                        <div class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2">
-                            <button type="button" onclick="copyPersonSummaryForLine(${JSON.stringify(person).replace(/"/g, '&quot;')})" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
-                                คัดลอกส่ง LINE
-                            </button>
-                            <button type="button" onclick="togglePersonPaid(${JSON.stringify(person).replace(/"/g, '&quot;')})" class="py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-                                isPaid
-                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                    : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200"
-                            }">
-                                ${isPaid ? "✓ จ่ายแล้ว" : "ยืนยันจ่ายแล้ว"}
-                            </button>
-                        </div>
-                    </article>
-                `;
-            }).join("");
-        }
-
-        function renderAll() {
-            populateCycleSelector();
-            const cycleTxs = getTransactionsForSelectedCycle();
-            updateKpis(cycleTxs);
-            renderPage1();
-            renderPage2();
-        }
-
-        // =========================================================================
-        // 7. TESSERACT.JS V5 SLIP OCR (3-PART PIPELINE)
+        // 7. TESSERACT.JS V5 SLIP OCR (3-PART PIPELINE — IMPROVED THAI READABILITY)
         // =========================================================================
         function triggerSlipPicker() {
             const input = document.getElementById("slipFileInput");
@@ -1191,15 +537,39 @@
             }
         }
 
-        // ส่วนที่ 1: ปรับภาพสลิปเป็น Grayscale + เพิ่มความคมชัดก่อนส่งให้ Tesseract.js v5
+        // ทำความสะอาดช่องว่างเพี้ยนที่ Tesseract มักแทรกระหว่างตัวอักษรไทย
+        function cleanThaiOcrLine(line) {
+            if (!line) return "";
+            let s = String(line)
+                .replace(/[\u200B-\u200D\uFEFF]/g, "")
+                .replace(/[|¦]/g, " ")
+                .replace(/\s+/g, " ")
+                .trim();
+
+            // รวมตัวอักษรไทย/สระ/วรรณยุกต์ที่ถูกเว้นวรรคขาดออกจากกัน (ทำ 2 รอบเพื่อความเนียน)
+            for (let i = 0; i < 2; i++) {
+                s = s.replace(/([\u0E00-\u0E7F])\s+([\u0E31\u0E34-\u0E3A\u0E47-\u0E4E])/g, "$1$2");
+                s = s.replace(/([\u0E00-\u0E7F])\s+([\u0E00-\u0E7F])(?=\s+[\u0E00-\u0E7F]|$)/g, "$1$2");
+                s = s.replace(/([\u0E00-\u0E7F]{1,2})\s+([\u0E00-\u0E7F]{1,2})/g, "$1$2");
+            }
+            // แก้จุดเดือนไทยที่เว้นวรรค เช่น "ธ . ค ." -> "ธ.ค."
+            s = s.replace(/([\u0E00-\u0E7F])\s*\.\s*([\u0E00-\u0E7F])\s*\./g, "$1.$2.");
+            // แก้จุดทศนิยมที่เว้นวรรค เช่น "1,250 . 00" -> "1,250.00"
+            s = s.replace(/(\d)\s*,\s*(\d{3})/g, "$1,$2");
+            s = s.replace(/(\d)\s*\.\s*(\d{2})\b/g, "$1.$2");
+            return s.trim();
+        }
+
+        // ส่วนที่ 1: ปรับภาพสลิป (ตรวจจับ Dark Mode อัตโนมัติ + Grayscale + Soft Contrast)
         function preprocessSlipForTesseract(file) {
             return new Promise((resolve, reject) => {
                 const img = new Image();
                 const reader = new FileReader();
                 reader.onload = (e) => {
+                    const dataUrl = e.target.result;
                     img.onload = () => {
-                        const maxWidth = 1400;
-                        const minWidth = 900;
+                        const maxWidth = 1500;
+                        const minWidth = 1000;
                         let targetW = img.width;
                         let targetH = img.height;
 
@@ -1219,49 +589,75 @@
                         ctx.fillRect(0, 0, targetW, targetH);
                         ctx.drawImage(img, 0, 0, targetW, targetH);
 
-                        // Grayscale + Contrast Boost
                         const imgData = ctx.getImageData(0, 0, targetW, targetH);
                         const d = imgData.data;
-                        const contrast = 1.35;
+
+                        // คำนวณความสว่างเฉลี่ยเพื่อตรวจจับสลิปโหมดมืด (Dark Mode)
+                        let totalLum = 0;
+                        const pixelCount = d.length / 4;
+                        for (let i = 0; i < d.length; i += 16) {
+                            totalLum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                        }
+                        const avgLum = totalLum / (pixelCount / 4);
+                        const isDarkMode = avgLum < 115;
+
+                        // แปลงเป็นขาว-ดำ + ปรับความคมชัดแบบพอดี (ไม่ทำลายสระ/วรรณยุกต์ไทย)
+                        const contrast = isDarkMode ? 1.35 : 1.22;
                         const intercept = 128 * (1 - contrast);
 
                         for (let i = 0; i < d.length; i += 4) {
-                            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                            let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                            if (isDarkMode) gray = 255 - gray;
                             const boosted = Math.max(0, Math.min(255, gray * contrast + intercept));
                             d[i] = d[i + 1] = d[i + 2] = boosted;
                         }
                         ctx.putImageData(imgData, 0, 0);
-                        resolve(canvas);
+                        resolve({ canvas, dataUrl, isDarkMode });
                     };
                     img.onerror = () => reject(new Error("ไม่สามารถโหลดรูปภาพสลิปได้"));
-                    img.src = e.target.result;
+                    img.src = dataUrl;
                 };
                 reader.onerror = () => reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้"));
                 reader.readAsDataURL(file);
             });
         }
 
-        // ส่วนที่ 3: Smart Slip Parser แยกยอดเงิน วันที่ เลขท้ายบัตร และรายละเอียด
+        // ส่วนที่ 3: Smart Slip Parser แยกยอดเงิน วันที่ เลขท้ายบัตร และรายละเอียดให้อ่านรู้เรื่อง
         function parseSlipOcrText(rawText) {
-            const text = String(rawText || "").replace(/\r/g, "\n");
-            const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
+            const rawLines = String(rawText || "").replace(/\r/g, "\n").split("\n");
+            const cleanedLines = rawLines.map(cleanThaiOcrLine).filter(l => l.length > 0);
+            const fullCleanText = cleanedLines.join("\n");
 
-            // 1. แยกจำนวนเงิน
-            let amount = null;
-            const labeledAmtRegex = /(?:จำนวน(?:เงิน)?|ยอด(?:เงิน|ชำระ|สุทธิ)?|amount|total|thb|บาท)\s*[:：]?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})|[0-9]+\.[0-9]{2})/i;
-            const labeledMatch = text.match(labeledAmtRegex);
-            if (labeledMatch) {
-                amount = parseFloat(labeledMatch[1].replace(/,/g, ""));
-            } else {
-                const decimalMatches = [...text.matchAll(/([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/g)]
-                    .map(m => parseFloat(m[1].replace(/,/g, "")))
-                    .filter(v => v > 0 && v < 10000000);
-                if (decimalMatches.length > 0) {
-                    amount = Math.max(...decimalMatches);
+            // 1. แยกจำนวนเงินทั้งหมดที่พบ (ตัดค่าธรรมเนียม 0.00 ออก)
+            const candidateSet = new Set();
+            let primaryAmount = null;
+
+            const labeledLineRegex = /(?:จำนวน(?:เงิน)?|ยอด(?:เงิน|ชำระ|โอน|สุทธิ)?|amount|total|thb|บาท|฿)/i;
+            const feeLineRegex = /(?:ค่าธรรมเนียม|fee)/i;
+            const numRegex = /(?:฿\s*)?([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/g;
+
+            for (const line of cleanedLines) {
+                const isFee = feeLineRegex.test(line);
+                const matches = [...line.matchAll(numRegex)];
+                for (const m of matches) {
+                    const val = parseFloat(m[1].replace(/,/g, ""));
+                    if (val > 0 && val < 10000000) {
+                        if (!isFee) {
+                            candidateSet.add(val);
+                            if (primaryAmount === null && labeledLineRegex.test(line)) {
+                                primaryAmount = val;
+                            }
+                        }
+                    }
                 }
             }
 
-            // 2. แยกวันที่ (รองรับทั้งวันที่ภาษาไทยและตัวเลข)
+            const candidateAmounts = Array.from(candidateSet).sort((a, b) => b - a);
+            if (primaryAmount === null && candidateAmounts.length > 0) {
+                primaryAmount = candidateAmounts[0];
+            }
+
+            // 2. แยกวันที่ (รองรับทั้งภาษาไทยและอังกฤษ)
             let dateIso = null;
             const thaiMonthMap = {
                 "ม.ค.": 1, "มค": 1, "มกราคม": 1, "jan": 1,
@@ -1278,24 +674,21 @@
                 "ธ.ค.": 12, "ธค": 12, "ธันวาคม": 12, "dec": 12
             };
 
-            const thaiDateMatch = text.match(/(\d{1,2})\s*(ม\.?ค\.?|ก\.?พ\.?|มี\.?ค\.?|เม\.?ย\.?|พ\.?ค\.?|มิ\.?ย\.?|ก\.?ค\.?|ส\.?ค\.?|ก\.?ย\.?|ต\.?ค\.?|พ\.?ย\.?|ธ\.?ค\.?|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s*(\d{2,4})/i);
+            const thaiDateMatch = fullCleanText.match(/(\d{1,2})\s*(ม\.?ค\.?|ก\.?พ\.?|มี\.?ค\.?|เม\.?ย\.?|พ\.?ค\.?|มิ\.?ย\.?|ก\.?ค\.?|ส\.?ค\.?|ก\.?ย\.?|ต\.?ค\.?|พ\.?ย\.?|ธ\.?ค\.?|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s*(\d{2,4})/i);
             if (thaiDateMatch) {
                 const d = parseInt(thaiDateMatch[1], 10);
                 const mKey = thaiDateMatch[2].toLowerCase().replace(/\s+/g, "");
                 const m = thaiMonthMap[mKey] || thaiMonthMap[mKey.replace(/\./g, "")];
                 let y = parseInt(thaiDateMatch[3], 10);
-                if (y < 100) {
-                    y = y >= 50 ? (2500 + y - 543) : (2000 + y);
-                } else if (y > 2400) {
-                    y -= 543;
-                }
+                if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
+                else if (y > 2400) y -= 543;
                 if (m && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
                     dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
                 }
             }
 
             if (!dateIso) {
-                const slashMatch = text.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+                const slashMatch = fullCleanText.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
                 if (slashMatch) {
                     const d = parseInt(slashMatch[1], 10);
                     const m = parseInt(slashMatch[2], 10);
@@ -1311,18 +704,60 @@
             // 3. จับคู่เลขท้ายบัตรเครดิต 4 หลักกับ MASTER_CARDS ทั้ง 32 ใบ
             let matchedCardId = null;
             for (const card of MASTER_CARDS) {
-                if (text.includes(card.last4)) {
+                const cardPattern = new RegExp(`(?:[xX*\\-\\s]|^)${card.last4}(?:\\D|$)`);
+                if (cardPattern.test(fullCleanText) || fullCleanText.includes(card.last4)) {
                     matchedCardId = card.id;
                     break;
                 }
             }
 
-            // 4. ดึงรายละเอียด / ชื่อร้านค้า
-            const skipPattern = /^(โอนเงินสำเร็จ|ชำระเงินสำเร็จ|ทำรายการสำเร็จ|จำนวนเงิน|ค่าธรรมเนียม|รหัสอ้างอิง|เลขที่รายการ|จาก|ไปยัง|วันเวลา|บาท|thb|ref|fee|amount|total|\d+[\.,]\d+)$/i;
-            const noteCandidates = lines.filter(l => l.length >= 3 && !skipPattern.test(l) && !/^\d{1,2}:\d{2}/.test(l));
-            const note = noteCandidates.slice(0, 2).join(" | ").slice(0, 120);
+            // 4. ดึงชื่อร้านค้า / ผู้รับโอน / บันทึกช่วยจำให้อ่านรู้เรื่อง
+            let noteParts = [];
+            const targetHintRegex = /^(?:ไปยัง|ผู้รับ(?:เงิน|โอน)?|ร้านค้า|ชำระให้|บันทึกช่วยจำ|หมายเหตุ|to|merchant|memo|note)\s*[:：]?\s*(.*)$/i;
+            const noiseLineRegex = /^(?:โอนเงินสำเร็จ|ชำระเงินสำเร็จ|จ่ายบิลสำเร็จ|ทำรายการสำเร็จ|สลิปโอนเงิน|จำนวนเงิน|ยอดเงิน|ค่าธรรมเนียม|รหัสอ้างอิง|เลขที่อ้างอิง|เลขที่รายการ|รหัสตรวจสอบ|วันเวลา|จาก|บาท|thb|ref\.?|fee|amount|total|successful|promptpay|พร้อมเพย์|สแกนตรวจสอบสลิป|[\d\s,.\-\/:xX*]+)$/i;
 
-            return { amount, dateIso, matchedCardId, note };
+            for (let i = 0; i < cleanedLines.length; i++) {
+                const line = cleanedLines[i];
+                const hintMatch = line.match(targetHintRegex);
+                if (hintMatch) {
+                    const inlineVal = (hintMatch[1] || "").trim();
+                    if (inlineVal.length >= 2 && !noiseLineRegex.test(inlineVal)) {
+                        noteParts.push(inlineVal);
+                    } else if (cleanedLines[i + 1] && !noiseLineRegex.test(cleanedLines[i + 1])) {
+                        noteParts.push(cleanedLines[i + 1]);
+                    }
+                }
+            }
+
+            if (noteParts.length === 0) {
+                const fallbackLines = cleanedLines.filter(l =>
+                    l.length >= 3 &&
+                    !noiseLineRegex.test(l) &&
+                    !/^\d{1,2}:\d{2}/.test(l) &&
+                    !/^[0-9,.\s]+บาท$/i.test(l)
+                );
+                noteParts = fallbackLines.slice(0, 2);
+            }
+
+            const uniqueNotes = Array.from(new Set(noteParts));
+            const note = uniqueNotes.join(" | ").slice(0, 140);
+
+            return {
+                amount: primaryAmount,
+                candidateAmounts,
+                dateIso,
+                matchedCardId,
+                note,
+                cleanedText: fullCleanText
+            };
+        }
+
+        function applyCandidateAmount(val) {
+            const input = document.getElementById("txAmountInput");
+            if (input) input.value = Number(val).toFixed(2);
+            const parsedAmtEl = document.getElementById("slipParsedAmount");
+            if (parsedAmtEl) parsedAmtEl.textContent = formatBaht(val);
+            showToast(`เลือกยอดเงิน ${formatBaht(val)} แล้ว`, "success");
         }
 
         // ส่วนที่ 2: เรียกใช้งาน Tesseract.js v5 (tha+eng)
@@ -1340,8 +775,10 @@
             const percentText = document.getElementById("slipOcrPercent");
             const progressBar = document.getElementById("slipOcrProgressBar");
             const uploadBtn = document.getElementById("slipUploadBtn");
+            const previewBox = document.getElementById("slipResultPreview");
 
             statusBox.classList.remove("hidden");
+            previewBox.classList.add("hidden");
             uploadBtn.disabled = true;
             uploadBtn.textContent = "กำลังอ่านสลิป...";
             statusText.textContent = "กำลังปรับแต่งความคมชัดของสลิป...";
@@ -1349,13 +786,16 @@
             progressBar.style.width = "10%";
 
             try {
-                const canvas = await preprocessSlipForTesseract(file);
+                const { canvas, dataUrl, isDarkMode } = await preprocessSlipForTesseract(file);
+                document.getElementById("slipThumbImg").src = dataUrl;
 
                 const result = await window.Tesseract.recognize(canvas, "tha+eng", {
                     logger: (m) => {
                         if (m.status === "recognizing text") {
                             const pct = Math.max(15, Math.min(99, Math.round((m.progress || 0) * 100)));
-                            statusText.textContent = "กำลังอ่านข้อความจากสลิป (ภาษาไทย + อังกฤษ)...";
+                            statusText.textContent = isDarkMode
+                                ? "กำลังอ่านสลิปโหมดมืด (ไทย + อังกฤษ)..."
+                                : "กำลังอ่านข้อความจากสลิป (ไทย + อังกฤษ)...";
                             percentText.textContent = `${pct}%`;
                             progressBar.style.width = `${pct}%`;
                         } else if (m.status) {
@@ -1373,30 +813,49 @@
                 }
                 if (parsed.dateIso) {
                     document.getElementById("txDateInput").value = parsed.dateIso;
-                    filledFields.push(`วันที่ ${parsed.dateIso}`);
+                    filledFields.push(`วันที่ ${formatThaiDateShort(parsed.dateIso)}`);
                 }
                 if (parsed.matchedCardId && currentTxMode === "card") {
                     document.getElementById("txCardSelect").value = parsed.matchedCardId;
                     filledFields.push(`บัตร ${parsed.matchedCardId}`);
                 }
                 if (parsed.note) {
-                    const noteEl = document.getElementById("txNoteInput");
-                    if (!noteEl.value.trim()) {
-                        noteEl.value = parsed.note;
-                        filledFields.push("รายละเอียด");
-                    }
+                    document.getElementById("txNoteInput").value = parsed.note;
+                    filledFields.push("รายละเอียด");
                 }
 
+                // แสดงกล่องสรุปผลอ่านสลิปที่อ่านง่าย
+                document.getElementById("slipParsedAmount").textContent = parsed.amount ? formatBaht(parsed.amount) : "ไม่พบยอดชัดเจน";
+                document.getElementById("slipParsedDate").textContent = parsed.dateIso ? formatThaiDateShort(parsed.dateIso) : "ใช้วันที่ปัจจุบัน";
+                document.getElementById("slipParsedCard").textContent = parsed.matchedCardId || "ไม่ระบุเลขท้ายบัตร";
+                document.getElementById("slipParsedNote").textContent = parsed.note || "-";
+                document.getElementById("slipRawTextBox").textContent = parsed.cleanedText || "(ไม่พบข้อความ)";
+
+                // แสดงปุ่มเลือกยอดเงินสำรองหากสลิปมีหลายตัวเลข
+                const chipsBox = document.getElementById("slipAmountChipsBox");
+                const chipsEl = document.getElementById("slipAmountChips");
+                if (parsed.candidateAmounts.length > 1) {
+                    chipsBox.classList.remove("hidden");
+                    chipsEl.innerHTML = parsed.candidateAmounts.slice(0, 6).map(val => `
+                        <button type="button" onclick="applyCandidateAmount(${val})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-[11px] font-bold transition cursor-pointer">
+                            ${formatBaht(val)}
+                        </button>
+                    `).join("");
+                } else {
+                    chipsBox.classList.add("hidden");
+                }
+
+                previewBox.classList.remove("hidden");
                 updateAutoCyclePreview();
                 percentText.textContent = "100%";
                 progressBar.style.width = "100%";
 
                 if (filledFields.length > 0) {
-                    statusText.textContent = `อ่านสลิปสำเร็จ: ${filledFields.join(", ")}`;
+                    statusText.textContent = `อ่านสลิปสำเร็จ: ${filledFields.join(" • ")}`;
                     showToast("อ่านข้อมูลจากสลิปสำเร็จ!", "success");
                 } else {
-                    statusText.textContent = "อ่านสลิปเสร็จแล้ว แต่ไม่พบตัวเลขยอดเงินชัดเจน กรุณากรอกเพิ่มเติม";
-                    showToast("อ่านภาพเสร็จแล้ว กรุณาตรวจสอบข้อมูลอีกครั้ง", "info");
+                    statusText.textContent = "อ่านภาพเสร็จแล้ว แต่ไม่พบตัวเลขยอดเงินชัดเจน กรุณาตรวจเช็กและกรอกเพิ่มเติม";
+                    showToast("อ่านภาพเสร็จแล้ว กรุณาตรวจสอบข้อมูล", "info");
                 }
             } catch (err) {
                 console.error("Tesseract OCR Error:", err);
@@ -1478,6 +937,7 @@
             document.getElementById("txNoteInput").value = "";
             document.getElementById("txDateInput").value = getTodayIso();
             document.getElementById("slipOcrStatusBox").classList.add("hidden");
+            document.getElementById("slipResultPreview").classList.add("hidden");
 
             if (preselectedCardId) {
                 const norm = normalizeCardId(preselectedCardId);
@@ -1899,6 +1359,7 @@
             updateAutoCyclePreview,
             triggerSlipPicker,
             handleSlipUpload,
+            applyCandidateAmount,
             openAliasModal,
             saveCardAlias,
             openPeopleModal,
