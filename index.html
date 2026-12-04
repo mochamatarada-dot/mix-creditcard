@@ -416,32 +416,34 @@
           </div>
 
           <!-- Date & Amount Row -->
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="txDateInput" class="block text-xs font-semibold text-slate-700 mb-1">วันที่ใช้งาน</label>
-              <input type="date" id="txDateInput" required onchange="updateBillingPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-700">รายการใช้จ่าย (เพิ่มได้หลายรายการพร้อมกัน)</label>
+              <button type="button" id="addBatchRowBtn" onclick="addBatchExpenseRow()" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1 border border-indigo-200 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>เพิ่มรายการ</span>
+              </button>
             </div>
-            <div>
-              <label for="txAmountInput" class="block text-xs font-semibold text-slate-700 mb-1">จำนวนเงิน (บาท)</label>
-              <input type="number" id="txAmountInput" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold font-num text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+
+            <div id="batchExpenseRowsContainer" class="space-y-2.5">
+              <!-- Dynamic multi-item rows -->
+            </div>
+
+            <div id="batchSummaryStrip" class="hidden px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-600">รวมทั้งหมด <strong id="batchRowCount" class="text-indigo-700">1</strong> รายการ</span>
+              <span class="font-extrabold font-num text-slate-900" id="batchTotalAmount">฿0.00</span>
             </div>
           </div>
 
           <!-- Live Billing Cycle Calculation Preview -->
           <div id="billingPreviewBox" class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200/80 text-xs space-y-1">
             <div class="flex items-center justify-between">
-              <span class="text-indigo-700 font-medium">รอบบิลที่ต้องจ่าย:</span>
+              <span class="text-indigo-700 font-medium">รอบบิลที่ลงบัญชี:</span>
               <span id="previewBillingMonth" class="font-bold text-indigo-950 bg-white px-2 py-0.5 rounded-lg border border-indigo-200">Dec/2026</span>
             </div>
-            <div id="previewDueInfo" class="text-[11px] text-indigo-600">
-              วันสรุปยอดวันที่ 10 • กำหนดจ่ายวันที่ 2 ของรอบถัดไป
+            <div id="previewDueInfo" class="text-[11px] text-indigo-700 font-medium">
+              รอบใช้: 11 พ.ย. - 10 ธ.ค. | จ่าย: 2 ม.ค. (เดือนหน้า)
             </div>
-          </div>
-
-          <!-- Merchant / Description -->
-          <div>
-            <label for="txNoteInput" class="block text-xs font-semibold text-slate-700 mb-1">รายละเอียด / ชื่อร้านค้า</label>
-            <input type="text" id="txNoteInput" placeholder="เช่น ค่าอาหาร, Shopee, เติมน้ำมัน, โอนค่าที่พัก..." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           </div>
 
           <!-- Submit Button -->
@@ -449,7 +451,7 @@
             <button type="button" onclick="closeAddModal()" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">
               ยกเลิก
             </button>
-            <button type="submit" class="flex-[2] py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-bold shadow-lg shadow-indigo-500/25 transition active:scale-98">
+            <button type="submit" id="saveExpenseSubmitBtn" class="flex-[2] py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-bold shadow-lg shadow-indigo-500/25 transition active:scale-98">
               บันทึกรายการ
             </button>
           </div>
@@ -683,231 +685,24 @@
     import { getFirestore, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
-    // 1. MASTER CREDIT CARD DATA (Exact Table from Image, Sorted Alphabetically)
-    // =========================================================================
-    const DEFAULT_CARD_ALIASES = {
-      'BBL-9116': 'M VISA',
-      'BBL-4124': 'AIRASIA',
-      'BBL-1118': 'TRAVEL',
-      'ICBC-2989': 'HORO1',
-      'ICBC-2971': 'HORO2',
-      'ICBC-1630': 'CHINA',
-      'TTB-9993': 'ABSOLUTE',
-      'TTB-8334': 'FAST',
-      'TTB-1288': 'SMART',
-      'AEON-2109': 'PRIMO',
-      'AEON-1207': 'WELLNESS',
-      'AEON-1808': 'RABBIT',
-      'KRUNGSRI-8017': 'JCB',
-      'KRUNGSRI-5388': 'THE 1',
-      'KRUNGSRI-6129': 'HMPRO',
-      'KRUNGSRI-6841': 'VISA',
-      'KRUNGSRI-8826': 'NOW',
-      'KRUNGSRI-2342': 'LADY',
-      'KRUNGSRI-1489': 'FIRST',
-      'KTC-8095': 'VECHTHANI',
-      'KTC-2438': 'MASTER CARD',
-      'KTC-1107': 'JCB',
-      'UOB-4889': 'PRIVIMILE',
-      'UOB-7589': 'PREMIER',
-      'UOB-5923': 'SIMPLE',
-      'UOB-0679': 'WORLD',
-      'UOB-6474': 'LAZADA',
-      'UOB-4880': 'ZENITH',
-      'KBANK-4004': 'SHOPEE',
-      'KBANK-5521': 'PLUSTINUM',
-      'KBANK-7174': 'PASSION',
-      'KBANK-3312': 'LINE'
-    };
-
-    const MASTER_CARDS = [
-      { id: 'AEON-1207', bank: 'AEON', name: 'AEON-1207', closingDay: 10, dueDay: 2 },
-      { id: 'AEON-1808', bank: 'AEON', name: 'AEON-1808', closingDay: 10, dueDay: 2 },
-      { id: 'AEON-2109', bank: 'AEON', name: 'AEON-2109', closingDay: 10, dueDay: 2 },
-      { id: 'BBL-1118',  bank: 'BBL',  name: 'BBL-1118',  closingDay: 10, dueDay: 25 },
-      { id: 'BBL-4124',  bank: 'BBL',  name: 'BBL-4124',  closingDay: 10, dueDay: 25 },
-      { id: 'BBL-9116',  bank: 'BBL',  name: 'BBL-9116',  closingDay: 10, dueDay: 25 },
-      { id: 'ICBC-1630', bank: 'ICBC', name: 'ICBC-1630', closingDay: 30, dueDay: 25 },
-      { id: 'ICBC-2971', bank: 'ICBC', name: 'ICBC-2971', closingDay: 30, dueDay: 25 },
-      { id: 'ICBC-2989', bank: 'ICBC', name: 'ICBC-2989', closingDay: 30, dueDay: 25 },
-      { id: 'KBANK-3312', bank: 'KBANK', name: 'KBANK-3312', closingDay: 5, dueDay: 20 },
-      { id: 'KBANK-4004', bank: 'KBANK', name: 'KBANK-4004', closingDay: 5, dueDay: 20 },
-      { id: 'KBANK-5521', bank: 'KBANK', name: 'KBANK-5521', closingDay: 5, dueDay: 20 },
-      { id: 'KBANK-7174', bank: 'KBANK', name: 'KBANK-7174', closingDay: 5, dueDay: 20 },
-      { id: 'KRUNGSRI-1489', bank: 'KRUNGSRI', name: 'KRUNGSRI-1489', closingDay: 8,  dueDay: 28 },
-      { id: 'KRUNGSRI-2342', bank: 'KRUNGSRI', name: 'KRUNGSRI-2342', closingDay: 12, dueDay: 2 },
-      { id: 'KRUNGSRI-5388', bank: 'KRUNGSRI', name: 'KRUNGSRI-5388', closingDay: 15, dueDay: 5 },
-      { id: 'KRUNGSRI-6129', bank: 'KRUNGSRI', name: 'KRUNGSRI-6129', closingDay: 12, dueDay: 2 },
-      { id: 'KRUNGSRI-6841', bank: 'KRUNGSRI', name: 'KRUNGSRI-6841', closingDay: 12, dueDay: 2 },
-      { id: 'KRUNGSRI-8017', bank: 'KRUNGSRI', name: 'KRUNGSRI-8017', closingDay: 12, dueDay: 2 },
-      { id: 'KRUNGSRI-8826', bank: 'KRUNGSRI', name: 'KRUNGSRI-8826', closingDay: 12, dueDay: 2 },
-      { id: 'KTC-1107', bank: 'KTC', name: 'KTC-1107', closingDay: 18, dueDay: 3 },
-      { id: 'KTC-2438', bank: 'KTC', name: 'KTC-2438', closingDay: 18, dueDay: 3 },
-      { id: 'KTC-8095', bank: 'KTC', name: 'KTC-8095', closingDay: 18, dueDay: 3 },
-      { id: 'TTB-1288', bank: 'TTB', name: 'TTB-1288', closingDay: 25, dueDay: 17 },
-      { id: 'TTB-8334', bank: 'TTB', name: 'TTB-8334', closingDay: 25, dueDay: 17 },
-      { id: 'TTB-9993', bank: 'TTB', name: 'TTB-9993', closingDay: 25, dueDay: 17 },
-      { id: 'UOB-0679', bank: 'UOB', name: 'UOB-0679', closingDay: 15, dueDay: 4 },
-      { id: 'UOB-4880', bank: 'UOB', name: 'UOB-4880', closingDay: 15, dueDay: 4 },
-      { id: 'UOB-4889', bank: 'UOB', name: 'UOB-4889', closingDay: 15, dueDay: 4 },
-      { id: 'UOB-5923', bank: 'UOB', name: 'UOB-5923', closingDay: 15, dueDay: 4 },
-      { id: 'UOB-6474', bank: 'UOB', name: 'UOB-6474', closingDay: 15, dueDay: 4 },
-      { id: 'UOB-7589', bank: 'UOB', name: 'UOB-7589', closingDay: 15, dueDay: 4 },
-    ].sort((a, b) => a.name.localeCompare(b.name));
-
-    // Bank styling themes
-    const BANK_STYLES = {
-      'AEON':     { bg: 'bg-purple-600', light: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', label: 'AEON' },
-      'BBL':      { bg: 'bg-blue-800',   light: 'bg-blue-50',   text: 'text-blue-800',   border: 'border-blue-200',   label: 'BBL กรุงเทพ' },
-      'ICBC':     { bg: 'bg-red-700',    light: 'bg-red-50',    text: 'text-red-700',    border: 'border-red-200',    label: 'ICBC' },
-      'KBANK':    { bg: 'bg-emerald-600',light: 'bg-emerald-50',text: 'text-emerald-700',border: 'border-emerald-200',label: 'KBANK กสิกร' },
-      'KRUNGSRI': { bg: 'bg-amber-500',  light: 'bg-amber-50',  text: 'text-amber-800',  border: 'border-amber-200',  label: 'KRUNGSRI กรุงศรี' },
-      'KTC':      { bg: 'bg-rose-600',   light: 'bg-rose-50',   text: 'text-rose-700',   border: 'border-rose-200',   label: 'KTC' },
-      'TTB':      { bg: 'bg-sky-600',    light: 'bg-sky-50',    text: 'text-sky-700',    border: 'border-sky-200',    label: 'TTB ทีทีบี' },
-      'UOB':      { bg: 'bg-indigo-800', light: 'bg-indigo-50', text: 'text-indigo-800', border: 'border-indigo-200', label: 'UOB' },
-    };
-
-    // =========================================================================
-    // 2. DEFAULT 11 PEOPLE + UNIQUE ICONS & COLORS (+5 CUSTOM SLOTS)
-    // =========================================================================
-    const DEFAULT_PEOPLE = [
-      { id: 'p_mix',    name: 'MIX',     icon: 'crown',     bg: 'bg-indigo-100', text: 'text-indigo-700', border: 'border-indigo-300', isDefault: true },
-      { id: 'p_pai',    name: 'PAI',     icon: 'heart',     bg: 'bg-pink-100',   text: 'text-pink-700',   border: 'border-pink-300',   isDefault: true },
-      { id: 'p_paesh',  name: "P'AESH",  icon: 'shield',    bg: 'bg-emerald-100',text: 'text-emerald-700',border: 'border-emerald-300',isDefault: true },
-      { id: 'p_luzern', name: 'Luzern',  icon: 'mountain',  bg: 'bg-sky-100',    text: 'text-sky-700',    border: 'border-sky-300',    isDefault: true },
-      { id: 'p_cherry', name: 'CHERRY',  icon: 'cherry',    bg: 'bg-rose-100',   text: 'text-rose-700',   border: 'border-rose-300',   isDefault: true },
-      { id: 'p_jinny',  name: 'JINNY',   icon: 'gem',       bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-300', isDefault: true },
-      { id: 'p_milk',   name: 'MILK',    icon: 'coffee',    bg: 'bg-amber-100',  text: 'text-amber-800',  border: 'border-amber-300',  isDefault: true },
-      { id: 'p_joe',    name: 'JOE',     icon: 'zap',       bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-300', isDefault: true },
-      { id: 'p_pan',    name: 'PAN',     icon: 'sun',       bg: 'bg-yellow-100', text: 'text-yellow-800', border: 'border-yellow-300', isDefault: true },
-      { id: 'p_mp',     name: 'MP',      icon: 'rocket',    bg: 'bg-cyan-100',   text: 'text-cyan-700',   border: 'border-cyan-300',   isDefault: true },
-      { id: 'p_phukan', name: 'ผู้การ',  icon: 'award',     bg: 'bg-slate-200',  text: 'text-slate-800',  border: 'border-slate-400',  isDefault: true },
-    ];
-
-    const EXTRA_ICON_CHOICES = [
-      { icon: 'star',     bg: 'bg-teal-100',    text: 'text-teal-700',    border: 'border-teal-300' },
-      { icon: 'flame',    bg: 'bg-red-100',     text: 'text-red-700',     border: 'border-red-300' },
-      { icon: 'compass',  bg: 'bg-blue-100',    text: 'text-blue-700',    border: 'border-blue-300' },
-      { icon: 'sparkles', bg: 'bg-fuchsia-100', text: 'text-fuchsia-700', border: 'border-fuchsia-300' },
-      { icon: 'anchor',   bg: 'bg-lime-100',    text: 'text-lime-700',    border: 'border-lime-300' },
-      { icon: 'smile',    bg: 'bg-violet-100',  text: 'text-violet-700',  border: 'border-violet-300' },
-      { icon: 'clover',   bg: 'bg-green-100',   text: 'text-green-700',   border: 'border-green-300' },
-    ];
-
-    const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const MONTH_NAMES_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
-    // =========================================================================
-    // 3. APPLICATION STATE & STORAGE KEYS
-    // =========================================================================
-    const STORAGE_TX_KEY = 'mix_creditcard_local_tx_v1';
-    const STORAGE_PEOPLE_KEY = 'mix_creditcard_local_people_v1';
-    const STORAGE_CLOUD_KEY = 'mix_creditcard_cloud_cfg_v1';
-    const STORAGE_CARD_PAID_KEY = 'mix_creditcard_card_paid_v1';
-    const STORAGE_PERSON_PAID_KEY = 'mix_creditcard_person_paid_v1';
-    const STORAGE_PEOPLE_ORDER_KEY = 'mix_creditcard_people_order_v1';
-    const STORAGE_CARD_ALIASES_KEY = 'mix_creditcard_card_aliases_v1';
-
-    let state = {
-      activePage: 'cards',
-      selectedYear: 2026,
-      selectedMonth: 12,
-      selectedBank: 'ALL',
-      selectedPersonFilter: 'ALL',
-      searchQuery: '',
-      showAllCards: true,
-      transactions: [],
-      customPeople: [],
-      cardPaidMap: {},
-      personPaidMap: {},
-      peopleOrder: [],
-      cardAliases: { ...DEFAULT_CARD_ALIASES },
-      selectedNewIconIdx: 0,
-      user: null,
-      isCloudConnected: false
-    };
-
-    let db = null;
-    let auth = null;
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'mix-creditcard-app';
-
-    function loadLocalData() {
-      try {
-        const savedTx = localStorage.getItem(STORAGE_TX_KEY);
-        if (savedTx) state.transactions = JSON.parse(savedTx);
-        const savedPeople = localStorage.getItem(STORAGE_PEOPLE_KEY);
-        if (savedPeople) state.customPeople = JSON.parse(savedPeople);
-        const savedCardPaid = localStorage.getItem(STORAGE_CARD_PAID_KEY);
-        if (savedCardPaid) state.cardPaidMap = JSON.parse(savedCardPaid);
-        const savedPersonPaid = localStorage.getItem(STORAGE_PERSON_PAID_KEY);
-        if (savedPersonPaid) state.personPaidMap = JSON.parse(savedPersonPaid);
-        const savedOrder = localStorage.getItem(STORAGE_PEOPLE_ORDER_KEY);
-        if (savedOrder) state.peopleOrder = JSON.parse(savedOrder);
-        const savedAliases = localStorage.getItem(STORAGE_CARD_ALIASES_KEY);
-        state.cardAliases = savedAliases
-          ? { ...DEFAULT_CARD_ALIASES, ...JSON.parse(savedAliases) }
-          : { ...DEFAULT_CARD_ALIASES };
-      } catch (e) {
-        console.warn('Local storage read error:', e);
-      }
-    }
-
-    function persistLocalData() {
-      try {
-        localStorage.setItem(STORAGE_TX_KEY, JSON.stringify(state.transactions));
-        localStorage.setItem(STORAGE_PEOPLE_KEY, JSON.stringify(state.customPeople));
-        localStorage.setItem(STORAGE_CARD_PAID_KEY, JSON.stringify(state.cardPaidMap));
-        localStorage.setItem(STORAGE_PERSON_PAID_KEY, JSON.stringify(state.personPaidMap));
-        localStorage.setItem(STORAGE_PEOPLE_ORDER_KEY, JSON.stringify(state.peopleOrder));
-        localStorage.setItem(STORAGE_CARD_ALIASES_KEY, JSON.stringify(state.cardAliases));
-      } catch (e) {
-        console.warn('Local storage write error:', e);
-      }
-    }
-
-    function checkIncomingSharedConfig() {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const setupParam = params.get('setup');
-        if (setupParam) {
-          const decoded = JSON.parse(decodeURIComponent(atob(setupParam)));
-          if (decoded && decoded.firebaseConfig) {
-            localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(decoded));
-            window.history.replaceState({}, document.title, window.location.pathname);
-          }
-        }
-      } catch (e) {
-        console.warn('Invalid setup link parameter:', e);
-      }
-    }
-
-    function getStoredCloudConfig() {
-      try {
-        const raw = localStorage.getItem(STORAGE_CLOUD_KEY);
-        return raw ? JSON.parse(raw) : null;
-      } catch {
-        return null;
-      }
-    }
-
-    // =========================================================================
-    // 4. BILLING CYCLE CALCULATION ENGINE
+    // 4. BILLING CYCLE CALCULATION ENGINE (รอบใช้เดือนที่แล้วถึงเดือนนี้ -> จ่ายเดือนหน้า)
     // =========================================================================
     function formatThaiDayMonth(day, month1to12) {
       return `${day} ${MONTH_NAMES_TH[month1to12 - 1]}`;
     }
 
     function getCardPeriodSchedule(card, billingYear, billingMonth) {
-      if (!card) return { periodLabel: '', dueLabel: '', fullText: '', isNextMonthPay: false };
+      if (!card) return { periodLabel: '', dueLabel: '', fullText: '', isNextMonthPay: true };
       if (billingMonth === 'ALL') {
         return {
           periodLabel: `สรุปยอดทุกวันที่ ${card.closingDay}`,
-          dueLabel: `จ่ายทุกวันที่ ${card.dueDay}${card.dueDay < card.closingDay ? ' (เดือนถัดไป)' : ''}`,
-          fullText: `สรุปยอดวันที่ ${card.closingDay} • จ่ายวันที่ ${card.dueDay}${card.dueDay < card.closingDay ? ' (เดือนหน้า)' : ''}`,
-          isNextMonthPay: card.dueDay < card.closingDay
+          dueLabel: `จ่ายทุกวันที่ ${card.dueDay} (เดือนหน้า)`,
+          fullText: `สรุปยอดวันที่ ${card.closingDay} • จ่ายวันที่ ${card.dueDay} (เดือนหน้า)`,
+          isNextMonthPay: true
         };
       }
 
+      // Usage window: Day after previous month's closingDay -> Current billingMonth's closingDay
       let prevMonth = billingMonth - 1;
       let prevYear = billingYear;
       if (prevMonth < 1) {
@@ -921,24 +716,21 @@
       const daysInBillingMonth = new Date(billingYear, billingMonth, 0).getDate();
       const actualClosingDay = Math.min(card.closingDay, daysInBillingMonth);
 
-      let dueMonth = billingMonth;
+      // Pay Date: Always in the following month (เดือนหน้า) as requested
+      let dueMonth = billingMonth + 1;
       let dueYear = billingYear;
-      const isNextMonthPay = card.dueDay < card.closingDay;
-      if (isNextMonthPay) {
-        dueMonth += 1;
-        if (dueMonth > 12) {
-          dueMonth = 1;
-          dueYear += 1;
-        }
+      if (dueMonth > 12) {
+        dueMonth = 1;
+        dueYear += 1;
       }
 
       const periodLabel = `รอบใช้: ${formatThaiDayMonth(startDay, startMonth)} - ${formatThaiDayMonth(actualClosingDay, billingMonth)}`;
-      const dueLabel = `จ่าย: ${formatThaiDayMonth(card.dueDay, dueMonth)}${isNextMonthPay ? ' (เดือนหน้า)' : ''}`;
+      const dueLabel = `จ่าย: ${formatThaiDayMonth(card.dueDay, dueMonth)} (เดือนหน้า)`;
       return {
         periodLabel,
         dueLabel,
         fullText: `${periodLabel} | ${dueLabel}`,
-        isNextMonthPay
+        isNextMonthPay: true
       };
     }
 
@@ -968,6 +760,7 @@
         };
       }
 
+      // If spent after closingDay (e.g. after 10th), it belongs to next month's statement cycle
       let bYear = year;
       let bMonth = month;
       const isRolledOver = day > card.closingDay;
@@ -990,1248 +783,102 @@
     }
 
     // =========================================================================
-    // 5. FIREBASE REAL-TIME INITIALIZATION
+    // 11. MULTI-ITEM BATCH ENTRY & CRUD OPERATIONS (SAVE, EDIT, DELETE, SEED)
     // =========================================================================
-    const EMBEDDED_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyAeTDwyTbQdhPGnUYSLdPPQswYOWNIej3c",
-      authDomain: "mix-creditcard.firebaseapp.com",
-      projectId: "mix-creditcard",
-      storageBucket: "mix-creditcard.firebasestorage.app",
-      messagingSenderId: "346663121069",
-      appId: "1:346663121069:web:103cd1b9aca10f0d951624",
-      measurementId: "G-WJHPKMB09W"
-    };
+    let batchRowCounter = 0;
 
-    async function initFirebase() {
-      loadLocalData();
-      try {
-        checkIncomingSharedConfig();
-        let firebaseConfig = EMBEDDED_FIREBASE_CONFIG;
-
-        if (typeof __firebase_config !== 'undefined') {
-          firebaseConfig = JSON.parse(__firebase_config);
-        } else {
-          const customCfg = getStoredCloudConfig();
-          if (customCfg && customCfg.firebaseConfig) {
-            firebaseConfig = customCfg.firebaseConfig;
-          }
-        }
-
-        if (!firebaseConfig) {
-          updateSyncStatus('Local Mode (คลิกตั้งค่า Cloud)', false);
-          const seedBtn = document.getElementById('seedDemoBtn');
-          if (seedBtn) seedBtn.classList.toggle('hidden', state.transactions.length > 0);
-          renderAll();
-          return;
-        }
-
-        const app = initializeApp(firebaseConfig);
-        db = getFirestore(app);
-        auth = getAuth(app);
-
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-
-        onAuthStateChanged(auth, (user) => {
-          state.user = user;
-          if (user) {
-            state.isCloudConnected = true;
-            updateSyncStatus('Live Sync', true);
-            subscribeToRealtimeData();
-          }
-        });
-      } catch (err) {
-        console.error('Firebase init error:', err);
-        updateSyncStatus('Local Mode', false);
-        renderAll();
-      }
-    }
-
-    function updateSyncStatus(text, isOnline) {
-      const badge = document.getElementById('syncBadge');
-      const dot = document.getElementById('syncDot');
-      const label = document.getElementById('syncText');
-      if (!badge || !label) return;
-      label.textContent = text;
-      if (isOnline) {
-        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 cursor-pointer hover:opacity-80 transition';
-        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
-      } else {
-        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200 shrink-0 cursor-pointer hover:opacity-80 transition';
-        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
-      }
-    }
-
-    function subscribeToRealtimeData() {
-      if (!db || !state.user) return;
-
-      const txCol = collection(db, 'artifacts', appId, 'public', 'data', 'mix_transactions');
-      onSnapshot(txCol, (snapshot) => {
-        const items = [];
-        snapshot.forEach(docSnap => {
-          items.push({ id: docSnap.id, ...docSnap.data() });
-        });
-        items.sort((a, b) => (b.txDate || '').localeCompare(a.txDate || ''));
-        state.transactions = items;
-
-        const seedBtn = document.getElementById('seedDemoBtn');
-        if (seedBtn) {
-          seedBtn.classList.toggle('hidden', items.length > 0);
-        }
-        renderAll();
-      }, (error) => {
-        console.error('Transactions snapshot error:', error);
-      });
-
-      const peopleCol = collection(db, 'artifacts', appId, 'public', 'data', 'mix_custom_people');
-      onSnapshot(peopleCol, (snapshot) => {
-        const extras = [];
-        snapshot.forEach(docSnap => {
-          extras.push({ id: docSnap.id, ...docSnap.data(), isDefault: false });
-        });
-        state.customPeople = extras.slice(0, 5);
-        renderAll();
-      }, (error) => {
-        console.error('People snapshot error:', error);
-      });
-
-      const cardPaidCol = collection(db, 'artifacts', appId, 'public', 'data', 'mix_card_paid');
-      onSnapshot(cardPaidCol, (snapshot) => {
-        const map = {};
-        snapshot.forEach(docSnap => {
-          map[docSnap.id] = docSnap.data();
-        });
-        state.cardPaidMap = map;
-        renderAll();
-      }, (error) => {
-        console.error('Card paid snapshot error:', error);
-      });
-
-      const personPaidCol = collection(db, 'artifacts', appId, 'public', 'data', 'mix_person_paid');
-      onSnapshot(personPaidCol, (snapshot) => {
-        const map = {};
-        snapshot.forEach(docSnap => {
-          map[docSnap.id] = docSnap.data();
-        });
-        state.personPaidMap = map;
-        renderAll();
-      }, (error) => {
-        console.error('Person paid snapshot error:', error);
-      });
-
-      const metaDoc = doc(db, 'artifacts', appId, 'public', 'data', 'mix_app_meta', 'people_order');
-      onSnapshot(metaDoc, (docSnap) => {
-        if (docSnap.exists() && Array.isArray(docSnap.data().order)) {
-          state.peopleOrder = docSnap.data().order;
-          renderAll();
-        }
-      }, (error) => {
-        console.error('People order snapshot error:', error);
-      });
-
-      const aliasesDoc = doc(db, 'artifacts', appId, 'public', 'data', 'mix_app_meta', 'card_aliases');
-      onSnapshot(aliasesDoc, (docSnap) => {
-        if (docSnap.exists() && docSnap.data().aliases) {
-          state.cardAliases = { ...DEFAULT_CARD_ALIASES, ...docSnap.data().aliases };
-          persistLocalData();
-          renderAll();
-        }
-      }, (error) => {
-        console.error('Card aliases snapshot error:', error);
-      });
-    }
-
-    // =========================================================================
-    // 6. HELPER GETTERS & FORMATTERS
-    // =========================================================================
-    function getCardDisplayName(cardOrId) {
-      const id = typeof cardOrId === 'string' ? cardOrId : cardOrId.id;
-      const baseName = typeof cardOrId === 'string'
-        ? (MASTER_CARDS.find(c => c.id === id)?.name || id)
-        : cardOrId.name;
-      const suffix = (state.cardAliases[id] || '').trim();
-      return suffix ? `${baseName} ${suffix}` : baseName;
-    }
-
-    function getAllPeople() {
-      const combined = [...DEFAULT_PEOPLE, ...state.customPeople];
-      if (!state.peopleOrder || state.peopleOrder.length === 0) return combined;
-      const orderMap = new Map();
-      state.peopleOrder.forEach((id, index) => orderMap.set(id, index));
-      return combined.sort((a, b) => {
-        const idxA = orderMap.has(a.id) ? orderMap.get(a.id) : 9999;
-        const idxB = orderMap.has(b.id) ? orderMap.get(b.id) : 9999;
-        return idxA - idxB;
-      });
-    }
-
-    function getPeriodKeySuffix() {
-      return state.selectedMonth === 'ALL'
-        ? `${state.selectedYear}-ALL`
-        : `${state.selectedYear}-${String(state.selectedMonth).padStart(2, '0')}`;
-    }
-
-    function isCardPaid(cardId) {
-      const key = `${getPeriodKeySuffix()}_${cardId}`;
-      return Boolean(state.cardPaidMap[key]?.paid);
-    }
-
-    function isPersonPaid(personId) {
-      const key = `${getPeriodKeySuffix()}_${personId}`;
-      return Boolean(state.personPaidMap[key]?.paid);
-    }
-
-    function getCardPayDateAlert(card) {
-      const now = new Date();
-      const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const tomorrowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-
-      const candidates = [
-        new Date(now.getFullYear(), now.getMonth(), card.dueDay),
-        new Date(now.getFullYear(), now.getMonth() + 1, card.dueDay)
-      ];
-
-      for (const d of candidates) {
-        if (d.getTime() === todayDate.getTime()) {
-          return { type: 'today', label: 'PAY DATE วันนี้!', dueDay: card.dueDay };
-        }
-        if (d.getTime() === tomorrowDate.getTime()) {
-          return { type: 'tomorrow', label: 'พรุ่งนี้ PAY DATE (อีก 1 วัน)', dueDay: card.dueDay };
-        }
-      }
-      return null;
-    }
-
-    function getPersonById(personId) {
-      return getAllPeople().find(p => p.id === personId) || DEFAULT_PEOPLE[0];
-    }
-
-    function formatCurrency(num) {
-      const val = Number(num) || 0;
-      return '฿' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function formatShortDate(dateStr) {
-      if (!dateStr) return '-';
-      const [y, m, d] = dateStr.split('-');
-      return `${parseInt(d, 10)} ${MONTH_NAMES_SHORT[parseInt(m, 10) - 1]} ${y}`;
-    }
-
-    function showToast(msg) {
-      const box = document.getElementById('toastBox');
-      const textEl = document.getElementById('toastMessage');
-      textEl.textContent = msg;
-      box.classList.remove('opacity-0', '-translate-y-2');
-      box.classList.add('opacity-100', 'translate-y-0');
-      setTimeout(() => {
-        box.classList.remove('opacity-100', 'translate-y-0');
-        box.classList.add('opacity-0', '-translate-y-2');
-      }, 2600);
-    }
-
-    // =========================================================================
-    // 7. PERIOD FILTER SETUP (Starts at Dec/2026)
-    // =========================================================================
-    function populateMonthDropdown() {
-      const year = parseInt(document.getElementById('yearFilter').value, 10);
-      const monthSelect = document.getElementById('monthFilter');
-      const prevVal = monthSelect.value;
-
-      let optionsHtml = '';
-      if (year === 2026) {
-        optionsHtml += `<option value="12">Dec/2026 (ธ.ค.)</option>`;
-        optionsHtml += `<option value="ALL">ทั้งปี 2026</option>`;
-        state.selectedMonth = 12;
-      } else {
-        for (let m = 1; m <= 12; m++) {
-          optionsHtml += `<option value="${m}">${MONTH_NAMES_SHORT[m - 1]}/${year} (${MONTH_NAMES_TH[m - 1]})</option>`;
-        }
-        optionsHtml += `<option value="ALL">ทั้งปี ${year}</option>`;
-        state.selectedMonth = prevVal && prevVal !== '12' ? prevVal : '1';
-      }
-
-      monthSelect.innerHTML = optionsHtml;
-      if (year === 2026) {
-        monthSelect.value = '12';
-      } else if ([...monthSelect.options].some(o => o.value === String(state.selectedMonth))) {
-        monthSelect.value = String(state.selectedMonth);
-      }
-      state.selectedYear = year;
-      state.selectedMonth = monthSelect.value === 'ALL' ? 'ALL' : parseInt(monthSelect.value, 10);
-    }
-
-    function getFilteredTransactions() {
-      return state.transactions.filter(tx => {
-        const cycle = calculateBillingCycle(tx.txDate, tx.paymentType, tx.cardId);
-        if (cycle.billingYear !== state.selectedYear) return false;
-        if (state.selectedMonth !== 'ALL' && cycle.billingMonth !== state.selectedMonth) return false;
-        return true;
-      });
-    }
-
-    // =========================================================================
-    // 8. RENDERING FUNCTIONS (PAGE 1: CARDS, PAGE 2: PEOPLE, KPIS)
-    // =========================================================================
-    function renderAll() {
-      const filteredTxs = getFilteredTransactions();
-      renderPayDateAlerts(filteredTxs);
-      renderKPIs(filteredTxs);
-      renderBankPills();
-      renderPage1Cards(filteredTxs);
-      renderPeoplePaymentStatusBoard(filteredTxs);
-      renderPersonFilterStrip();
-      renderPage2People(filteredTxs);
-      renderCardDropdown();
-      renderFormPersonGrid();
-      renderManagePeopleModal();
-      lucide.createIcons();
-    }
-
-    function renderPayDateAlerts(filteredTxs) {
-      const banner = document.getElementById('payDateAlertBanner');
-      if (!banner) return;
-
-      const dueTodayCards = [];
-      const dueTomorrowCards = [];
-
-      MASTER_CARDS.forEach(card => {
-        const alert = getCardPayDateAlert(card);
-        if (!alert) return;
-        const paid = isCardPaid(card.id);
-        const cardTotal = filteredTxs
-          .filter(t => t.paymentType !== 'cash' && t.cardId === card.id)
-          .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-
-        const item = { card, paid, cardTotal };
-        if (alert.type === 'today') dueTodayCards.push(item);
-        if (alert.type === 'tomorrow') dueTomorrowCards.push(item);
-      });
-
-      const unpaidToday = dueTodayCards.filter(x => !x.paid);
-
-      if (dueTodayCards.length === 0 && dueTomorrowCards.length === 0) {
-        banner.classList.add('hidden');
-        banner.innerHTML = '';
-        return;
-      }
-
-      banner.classList.remove('hidden');
-      let html = `<div class="rounded-2xl border ${unpaidToday.length > 0 ? 'bg-rose-50 border-rose-300' : 'bg-amber-50 border-amber-300'} p-3.5 shadow-xs space-y-2.5">`;
-      html += `
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-xl ${unpaidToday.length > 0 ? 'bg-rose-600 text-white animate-bounce' : 'bg-amber-500 text-white'} flex items-center justify-center shrink-0">
-              <i data-lucide="bell-ring" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <h3 class="text-xs sm:text-sm font-extrabold ${unpaidToday.length > 0 ? 'text-rose-900' : 'text-amber-900'}">
-                แจ้งเตือน PAY DATE กำหนดชำระบัตรเครดิต
-              </h3>
-              <p class="text-[11px] ${unpaidToday.length > 0 ? 'text-rose-700' : 'text-amber-800'}">
-                ติ๊กถูก "จ่ายบัตรแล้ว" เมื่อชำระเรียบร้อย (อัปเดตเรียลไทม์)
-              </p>
-            </div>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      `;
-
-      const allAlertItems = [
-        ...dueTodayCards.map(x => ({ ...x, urgency: 'today' })),
-        ...dueTomorrowCards.map(x => ({ ...x, urgency: 'tomorrow' }))
-      ];
-
-      allAlertItems.forEach(({ card, paid, cardTotal, urgency }) => {
-        const isToday = urgency === 'today';
-        const sched = getCardPeriodSchedule(card, state.selectedYear, state.selectedMonth);
-        html += `
-          <div class="bg-white rounded-xl p-2.5 border ${paid ? 'border-emerald-300 bg-emerald-50/40' : isToday ? 'border-rose-300' : 'border-amber-300'} flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs font-extrabold font-num text-slate-900">${getCardDisplayName(card)}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                  paid
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : isToday
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-amber-500 text-white'
-                }">
-                  ${paid ? 'จ่ายบัตรแล้ว' : isToday ? 'จ่ายวันนี้! (วันที่ ' + card.dueDay + ')' : 'พรุ่งนี้ต้องจ่าย (วันที่ ' + card.dueDay + ')'}
-                </span>
-              </div>
-              <div class="text-[10px] text-slate-500 mt-0.5">${sched.fullText}</div>
-              <div class="text-[11px] text-slate-500 mt-0.5 font-num">
-                ยอดรอบนี้: <strong class="text-slate-800">${formatCurrency(cardTotal)}</strong>
-              </div>
-            </div>
-
-            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer select-none shrink-0 text-xs font-bold transition ${
-              paid
-                ? 'bg-emerald-600 text-white border-emerald-600'
-                : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-300'
-            }">
-              <input type="checkbox" ${paid ? 'checked' : ''} onchange="toggleCardPaid('${card.id}')" class="rounded text-emerald-600 focus:ring-0">
-              <span>${paid ? 'จ่ายแล้ว' : 'จ่ายบัตรแล้ว'}</span>
-            </label>
-          </div>
-        `;
-      });
-
-      html += `</div></div>`;
-      banner.innerHTML = html;
-    }
-
-    function renderKPIs(filteredTxs) {
-      let creditSum = 0;
-      let cashSum = 0;
-      let cashCount = 0;
-      const activeCardSet = new Set();
-
-      filteredTxs.forEach(tx => {
-        const amt = Number(tx.amount) || 0;
-        if (tx.paymentType === 'cash') {
-          cashSum += amt;
-          cashCount++;
-        } else {
-          creditSum += amt;
-          if (tx.cardId) activeCardSet.add(tx.cardId);
-        }
-      });
-
-      document.getElementById('kpiCreditTotal').textContent = formatCurrency(creditSum);
-      document.getElementById('kpiCashTotal').textContent = formatCurrency(cashSum);
-      document.getElementById('kpiCashCount').textContent = `${cashCount} รายการโอน`;
-      document.getElementById('kpiGrandTotal').textContent = formatCurrency(creditSum + cashSum);
-      document.getElementById('kpiActiveCards').textContent = `ใช้ไป ${activeCardSet.size} / ${MASTER_CARDS.length} ใบ`;
-
-      const periodText = state.selectedMonth === 'ALL'
-        ? `ทั้งปี ${state.selectedYear}`
-        : `รอบบิล ${MONTH_NAMES_SHORT[state.selectedMonth - 1]}/${state.selectedYear}`;
-      document.getElementById('kpiPeriodLabel').textContent = periodText;
-    }
-
-    function renderBankPills() {
-      const banks = ['ALL', ...Object.keys(BANK_STYLES)];
-      const container = document.getElementById('bankFilterPills');
-      container.innerHTML = banks.map(bank => {
-        const active = state.selectedBank === bank;
-        const label = bank === 'ALL' ? 'ทุกธนาคาร (32)' : bank;
-        return `
-          <button onclick="setBankFilter('${bank}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-            active
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
-          }">
-            ${label}
-          </button>
-        `;
-      }).join('');
-    }
-
-    function renderPage1Cards(filteredTxs) {
-      const container = document.getElementById('cardsListContainer');
-      const query = state.searchQuery.trim().toLowerCase();
-
-      const visibleCards = MASTER_CARDS.filter(card => {
-        if (state.selectedBank !== 'ALL' && card.bank !== state.selectedBank) return false;
-        
-        const cardTxs = filteredTxs.filter(t => t.paymentType !== 'cash' && t.cardId === card.id);
-        
-        if (!state.showAllCards && cardTxs.length === 0) return false;
-
-        if (query) {
-          const aliasText = (state.cardAliases[card.id] || '').toLowerCase();
-          const matchCard = card.name.toLowerCase().includes(query) || card.bank.toLowerCase().includes(query) || aliasText.includes(query);
-          const matchTx = cardTxs.some(t => {
-            const p = getPersonById(t.personId);
-            return (t.note || '').toLowerCase().includes(query) || p.name.toLowerCase().includes(query);
-          });
-          return matchCard || matchTx;
-        }
-        return true;
-      });
-
-      if (visibleCards.length === 0) {
-        container.innerHTML = `
-          <div class="bg-white rounded-3xl p-8 text-center border border-slate-200/80">
-            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-3">
-              <i data-lucide="credit-card" class="w-6 h-6"></i>
-            </div>
-            <p class="text-sm font-semibold text-slate-700">ไม่พบหน้าบัตรที่ตรงกับเงื่อนไข</p>
-            <p class="text-xs text-slate-400 mt-1">ลองเปิด "แสดงบัตรที่ยังไม่มียอด" หรือเปลี่ยนตัวกรองธนาคาร</p>
-          </div>
-        `;
-        return;
-      }
-
-      const groupedByBank = {};
-      visibleCards.forEach(card => {
-        if (!groupedByBank[card.bank]) groupedByBank[card.bank] = [];
-        groupedByBank[card.bank].push(card);
-      });
-
-      let html = '';
-      Object.keys(groupedByBank).sort().forEach(bankKey => {
-        const bankStyle = BANK_STYLES[bankKey] || BANK_STYLES['BBL'];
-        const cardsInBank = groupedByBank[bankKey];
-        
-        let bankSubtotal = 0;
-        cardsInBank.forEach(c => {
-          filteredTxs.filter(t => t.paymentType !== 'cash' && t.cardId === c.id)
-            .forEach(t => bankSubtotal += Number(t.amount) || 0);
-        });
-
-        html += `
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between px-1">
-              <div class="flex items-center gap-2">
-                <span class="px-2.5 py-1 rounded-lg text-xs font-bold text-white ${bankStyle.bg} shadow-xs">${bankStyle.label}</span>
-                <span class="text-xs text-slate-500 font-medium">${cardsInBank.length} ใบ</span>
-              </div>
-              <div class="text-xs sm:text-sm font-bold font-num text-slate-700">
-                รวมธนาคาร: <span class="text-indigo-700">${formatCurrency(bankSubtotal)}</span>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        `;
-
-        cardsInBank.forEach(card => {
-          const cardTxs = filteredTxs.filter(t => t.paymentType !== 'cash' && t.cardId === card.id);
-          const cardTotal = cardTxs.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-          const cardPaid = isCardPaid(card.id);
-          const payAlert = getCardPayDateAlert(card);
-          const sched = getCardPeriodSchedule(card, state.selectedYear, state.selectedMonth);
-          const cardSuffix = (state.cardAliases[card.id] || '').trim();
-
-          const personTotals = {};
-          cardTxs.forEach(t => {
-            personTotals[t.personId] = (personTotals[t.personId] || 0) + (Number(t.amount) || 0);
-          });
-
-          const personSummaryHtml = Object.entries(personTotals).map(([pId, sum]) => {
-            const person = getPersonById(pId);
-            return `
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${person.bg} ${person.text} ${person.border}">
-                <i data-lucide="${person.icon}" class="w-3 h-3"></i>
-                ${person.name}: <span class="font-num">${formatCurrency(sum)}</span>
-              </span>
-            `;
-          }).join('');
-
-          html += `
-            <div class="bg-white rounded-2xl border ${
-              cardPaid
-                ? 'border-emerald-300 shadow-sm'
-                : payAlert && !cardPaid
-                  ? 'border-rose-300 shadow-sm ring-1 ring-rose-200'
-                  : cardTotal > 0
-                    ? 'border-indigo-200 shadow-sm'
-                    : 'border-slate-200/80 opacity-85'
-            } overflow-hidden flex flex-col justify-between">
-              <div>
-                <div class="p-3.5 border-b border-slate-100 flex items-start justify-between gap-2 ${
-                  cardPaid
-                    ? 'bg-gradient-to-r from-emerald-50/70 to-white'
-                    : cardTotal > 0
-                      ? 'bg-gradient-to-r from-white to-indigo-50/40'
-                      : ''
-                }">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <h3 class="text-base font-extrabold font-num text-slate-900 tracking-tight">
-                        ${card.name}${cardSuffix ? ` <span class="text-indigo-700 font-extrabold">${cardSuffix}</span>` : ''}
-                      </h3>
-                      <button onclick="openEditCardAlias('${card.id}')" title="เพิ่ม/แก้ไขชื่อด้านหลังบัตร ${card.name}" class="px-1.5 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 text-[10px] font-semibold flex items-center gap-1 transition">
-                        <i data-lucide="tag" class="w-3 h-3"></i>
-                        <span>${cardSuffix ? 'แก้ชื่อ' : '+ชื่อหลังบัตร'}</span>
-                      </button>
-                      <button onclick="openAddModalForCard('${card.id}')" title="เพิ่มรายการในบัตร ${card.name}" class="p-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition">
-                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                      </button>
-                      ${payAlert && !cardPaid ? `
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          payAlert.type === 'today' ? 'bg-rose-600 text-white animate-pulse' : 'bg-amber-500 text-white'
-                        }">
-                          <i data-lucide="bell" class="w-3 h-3"></i> ${payAlert.label}
-                        </span>
-                      ` : ''}
-                    </div>
-                    <div class="flex items-center gap-1.5 flex-wrap mt-1.5 text-[11px]">
-                      <span class="inline-flex items-center gap-1 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md font-semibold text-amber-900">
-                        <i data-lucide="calendar-range" class="w-3 h-3 text-amber-600"></i> ${sched.periodLabel}
-                      </span>
-                      <span class="inline-flex items-center gap-1 ${
-                        payAlert && !cardPaid
-                          ? 'bg-rose-100 border border-rose-300 text-rose-800 font-bold'
-                          : sched.isNextMonthPay
-                            ? 'bg-indigo-50 border border-indigo-200 text-indigo-800 font-semibold'
-                            : 'bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold'
-                      } px-2 py-0.5 rounded-md">
-                        <i data-lucide="calendar-check" class="w-3 h-3 ${payAlert && !cardPaid ? 'text-rose-600' : 'text-emerald-600'}"></i> ${sched.dueLabel}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div class="text-right shrink-0 flex flex-col items-end gap-1.5">
-                    <div>
-                      <div class="text-[10px] font-medium text-slate-400">ยอดรอบบิลนี้</div>
-                      <div class="text-base sm:text-lg font-extrabold font-num ${cardPaid ? 'text-emerald-600' : cardTotal > 0 ? 'text-indigo-700' : 'text-slate-400'}">
-                        ${formatCurrency(cardTotal)}
-                      </div>
-                    </div>
-                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer select-none transition ${
-                      cardPaid
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                        : 'bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border-slate-200'
-                    }">
-                      <input type="checkbox" ${cardPaid ? 'checked' : ''} onchange="toggleCardPaid('${card.id}')" class="rounded text-emerald-600 focus:ring-0 w-3.5 h-3.5">
-                      <span>${cardPaid ? 'จ่ายบัตรแล้ว ✓' : 'จ่ายบัตรแล้ว'}</span>
-                    </label>
-                  </div>
-                </div>
-
-                ${personSummaryHtml ? `
-                  <div class="px-3.5 py-2 bg-slate-50/80 border-b border-slate-100 flex flex-wrap gap-1.5">
-                    ${personSummaryHtml}
-                  </div>
-                ` : ''}
-
-                <div class="divide-y divide-slate-100">
-                  ${cardTxs.length === 0 ? `
-                    <div class="px-3.5 py-3 text-xs text-slate-400 flex items-center justify-between">
-                      <span>ไม่มีรายการในรอบบิลนี้</span>
-                      <button onclick="openAddModalForCard('${card.id}')" class="text-indigo-600 font-semibold hover:underline">+ บันทึกยอด</button>
-                    </div>
-                  ` : cardTxs.map(tx => {
-                    const person = getPersonById(tx.personId);
-                    const cycle = calculateBillingCycle(tx.txDate, 'card', card.id);
-                    return `
-                      <div class="px-3.5 py-2.5 hover:bg-slate-50/90 transition flex items-center justify-between gap-2">
-                        <div class="flex items-start gap-2.5 min-w-0">
-                          <div class="w-8 h-8 rounded-xl ${person.bg} ${person.text} border ${person.border} flex items-center justify-center shrink-0 mt-0.5">
-                            <i data-lucide="${person.icon}" class="w-4 h-4"></i>
-                          </div>
-                          <div class="min-w-0">
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                              <span class="text-xs font-bold ${person.text}">${person.name}</span>
-                              <span class="text-slate-300">•</span>
-                              <span class="text-[11px] font-medium text-slate-500 flex items-center gap-1">
-                                <i data-lucide="calendar" class="w-3 h-3"></i> ใช้: ${formatShortDate(tx.txDate)}
-                              </span>
-                              ${cycle.isRolledOver ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-medium">ตัดรอบถัดไป</span>` : ''}
-                              ${tx.slipImage ? `
-                                <button onclick="openSlipViewer('${tx.id}')" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">
-                                  <i data-lucide="receipt" class="w-3 h-3"></i> ดูสลิป
-                                </button>
-                              ` : ''}
-                            </div>
-                            <p class="text-xs text-slate-700 font-medium truncate mt-0.5">${tx.note || 'รายการรูดบัตร'}</p>
-                          </div>
-                        </div>
-
-                        <div class="flex items-center gap-2 shrink-0">
-                          <span class="text-xs sm:text-sm font-bold font-num text-slate-900">${formatCurrency(tx.amount)}</span>
-                          <button onclick="editExpense('${tx.id}')" title="แก้ไข" class="p-1 text-slate-400 hover:text-indigo-600">
-                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                          </button>
-                          <button onclick="deleteExpense('${tx.id}')" title="ลบ" class="p-1 text-slate-400 hover:text-rose-600">
-                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                          </button>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-            </div>
-          `;
-        });
-
-        html += `</div></div>`;
-      });
-
-      container.innerHTML = html;
-    }
-
-    function renderPersonFilterStrip() {
+    function createBatchRowHtml(rowIdx, defaultDate, defaultAmount = '', defaultNote = '', defaultPersonId = '', isFirstRow = false, isEditMode = false) {
       const people = getAllPeople();
-      document.getElementById('peopleCountBadge').textContent = `${people.length}/16 คน`;
-      const strip = document.getElementById('personFilterStrip');
+      const chosenPerson = defaultPersonId || document.getElementById('selectedPersonId')?.value || people[0].id;
+      const personOptions = people.map(p => `<option value="${p.id}" ${p.id === chosenPerson ? 'selected' : ''}>${p.name}</option>`).join('');
 
-      let html = `
-        <button onclick="setPersonFilter('ALL')" class="px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 border ${
-          state.selectedPersonFilter === 'ALL'
-            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-        }">
-          <i data-lucide="users" class="w-3.5 h-3.5"></i>
-          ทุกคน (${people.length})
-        </button>
-      `;
-
-      people.forEach(p => {
-        const isSelected = state.selectedPersonFilter === p.id;
-        html += `
-          <button onclick="setPersonFilter('${p.id}')" class="px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 border ${
-            isSelected
-              ? `${p.bg} ${p.text} ${p.border} ring-2 ring-indigo-500/40 shadow-xs`
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-          }">
-            <i data-lucide="${p.icon}" class="w-3.5 h-3.5 ${p.text}"></i>
-            ${p.name}
-          </button>
-        `;
-      });
-
-      strip.innerHTML = html;
-    }
-
-    function renderPeoplePaymentStatusBoard(filteredTxs) {
-      const board = document.getElementById('peoplePaymentStatusBoard');
-      if (!board) return;
-
-      const allPeople = getAllPeople();
-      const paidList = [];
-      const unpaidList = [];
-
-      allPeople.forEach(person => {
-        const personTxs = filteredTxs.filter(t => t.personId === person.id);
-        const total = personTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-        const paid = isPersonPaid(person.id);
-        if (paid) {
-          paidList.push({ person, total });
-        } else if (total > 0) {
-          unpaidList.push({ person, total });
-        }
-      });
-
-      board.innerHTML = `
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-            <i data-lucide="clipboard-check" class="w-4 h-4 text-indigo-600"></i>
-            สถานะการชำระเงินรายบุคคล (${state.selectedMonth === 'ALL' ? 'ปี ' + state.selectedYear : MONTH_NAMES_SHORT[state.selectedMonth - 1] + '/' + state.selectedYear})
-          </span>
-          <div class="flex items-center gap-2 text-[11px] font-bold">
-            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">จ่ายแล้ว ${paidList.length} คน</span>
-            <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">ยังไม่จ่าย ${unpaidList.length} คน</span>
+      return `
+        <div class="batch-expense-row p-3 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2 relative" data-row-idx="${rowIdx}">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-indigo-700">รายการที่ ${rowIdx + 1}</span>
+            ${(!isFirstRow && !isEditMode) ? `
+              <button type="button" onclick="removeBatchExpenseRow(this)" class="text-[11px] font-semibold text-rose-500 hover:text-rose-700 flex items-center gap-0.5">
+                <i data-lucide="trash-2" class="w-3 h-3"></i> ลบแถว
+              </button>
+            ` : ''}
           </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-          <!-- Paid People Box -->
-          <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
-            <div class="text-[11px] font-bold text-emerald-800 mb-1.5 flex items-center gap-1">
-              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
-              คนที่จ่ายแล้ว (${paidList.length})
+          <div class="grid grid-cols-12 gap-2">
+            <div class="col-span-4">
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">วันที่ใช้</label>
+              <input type="date" value="${defaultDate}" required onchange="updateBillingPreview()" class="batch-date w-full px-2 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${paidList.length === 0
-                ? `<span class="text-[11px] text-emerald-600/70">ยังไม่มีคนกดจ่ายแล้วในรอบนี้</span>`
-                : paidList.map(({ person, total }) => `
-                  <button onclick="setPersonFilter('${person.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-emerald-300 text-[11px] font-bold text-emerald-800 shadow-2xs hover:bg-emerald-100 transition">
-                    <i data-lucide="${person.icon}" class="w-3 h-3 ${person.text}"></i>
-                    <span>${person.name}</span>
-                    <span class="font-num text-emerald-600">(${formatCurrency(total)})</span>
-                  </button>
-                `).join('')
-              }
+            <div class="col-span-4">
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">จำนวนเงิน (฿)</label>
+              <input type="number" step="0.01" min="0.01" value="${defaultAmount}" required oninput="updateBatchTotals()" placeholder="0.00" class="batch-amount w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-bold font-num text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div class="col-span-4">
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">ของใคร</label>
+              <select class="batch-person w-full px-2 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                ${personOptions}
+              </select>
             </div>
           </div>
-
-          <!-- Unpaid People Box -->
-          <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200">
-            <div class="text-[11px] font-bold text-rose-800 mb-1.5 flex items-center gap-1">
-              <i data-lucide="clock" class="w-3.5 h-3.5 text-rose-600"></i>
-              คนที่ยังไม่จ่าย / มียอดค้าง (${unpaidList.length})
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${unpaidList.length === 0
-                ? `<span class="text-[11px] text-rose-600/70">ไม่มีคนค้างชำระในรอบนี้ 🎉</span>`
-                : unpaidList.map(({ person, total }) => `
-                  <button onclick="setPersonFilter('${person.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-rose-300 text-[11px] font-bold text-rose-800 shadow-2xs hover:bg-rose-100 transition">
-                    <i data-lucide="${person.icon}" class="w-3 h-3 ${person.text}"></i>
-                    <span>${person.name}</span>
-                    <span class="font-num text-rose-600">(${formatCurrency(total)})</span>
-                  </button>
-                `).join('')
-              }
-            </div>
+          <div>
+            <input type="text" value="${defaultNote.replace(/"/g, '&quot;')}" placeholder="รายละเอียด / ชื่อร้านค้า (เช่น ค่าอาหาร, Shopee, เติมน้ำมัน...)" class="batch-note w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           </div>
         </div>
       `;
     }
 
-    function renderPage2People(filteredTxs) {
-      const container = document.getElementById('peopleListContainer');
-      const allOrderedPeople = getAllPeople();
-      const people = allOrderedPeople.filter(p => state.selectedPersonFilter === 'ALL' || p.id === state.selectedPersonFilter);
+    window.addBatchExpenseRow = function(prefill = null) {
+      const container = document.getElementById('batchExpenseRowsContainer');
+      if (!container) return;
+      const defaultMonth = state.selectedMonth === 'ALL' ? 12 : state.selectedMonth;
+      const fallbackDate = `${state.selectedYear}-${String(defaultMonth).padStart(2, '0')}-04`;
+      const firstRowDate = container.querySelector('.batch-date')?.value || fallbackDate;
+      const firstRowPerson = container.querySelector('.batch-person')?.value || document.getElementById('selectedPersonId').value;
 
-      let html = '';
-      people.forEach(person => {
-        const globalIdx = allOrderedPeople.findIndex(p => p.id === person.id);
-        const isFirst = globalIdx === 0;
-        const isLast = globalIdx === allOrderedPeople.length - 1;
-        const personPaid = isPersonPaid(person.id);
-
-        const personTxs = filteredTxs.filter(t => t.personId === person.id);
-        const cardTxs = personTxs.filter(t => t.paymentType !== 'cash');
-        const cashTxs = personTxs.filter(t => t.paymentType === 'cash');
-
-        const cardSum = cardTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-        const cashSum = cashTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-        const grandSum = cardSum + cashSum;
-
-        const byCard = {};
-        cardTxs.forEach(tx => {
-          const cid = tx.cardId || 'OTHER';
-          if (!byCard[cid]) byCard[cid] = [];
-          byCard[cid].push(tx);
-        });
-        const sortedCardIds = Object.keys(byCard).sort((a, b) => a.localeCompare(b));
-
-        html += `
-          <div class="bg-white rounded-3xl border ${
-            personPaid
-              ? 'border-emerald-300 shadow-sm ring-1 ring-emerald-200/70'
-              : grandSum > 0
-                ? 'border-slate-200 shadow-sm'
-                : 'border-slate-200/70 opacity-85'
-          } overflow-hidden transition-all">
-            
-            <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 ${
-              personPaid
-                ? 'bg-gradient-to-r from-emerald-50/90 via-teal-50/40 to-white'
-                : 'bg-gradient-to-r from-slate-50/90 to-white'
-            }">
-              <div class="flex items-center gap-2.5 sm:gap-3">
-                <!-- Reorder Up/Down Controls -->
-                <div class="flex flex-col gap-1 shrink-0">
-                  <button type="button" onclick="movePersonPosition('${person.id}', -1)" ${isFirst ? 'disabled' : ''} title="เลื่อนขึ้น" class="w-6 h-6 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 flex items-center justify-center transition ${isFirst ? 'opacity-30 cursor-not-allowed' : ''}">
-                    <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <button type="button" onclick="movePersonPosition('${person.id}', 1)" ${isLast ? 'disabled' : ''} title="เลื่อนลง" class="w-6 h-6 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 flex items-center justify-center transition ${isLast ? 'opacity-30 cursor-not-allowed' : ''}">
-                    <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-                  </button>
-                </div>
-
-                <div class="w-12 h-12 rounded-2xl ${person.bg} ${person.text} border-2 ${person.border} flex items-center justify-center shadow-xs shrink-0">
-                  <i data-lucide="${person.icon}" class="w-6 h-6"></i>
-                </div>
-                <div>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900">${person.name}</h3>
-                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      ${personTxs.length} รายการ
-                    </span>
-                    ${personPaid
-                      ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"><i data-lucide="check-circle-2" class="w-3 h-3"></i> จ่ายแล้ว</span>`
-                      : grandSum > 0
-                        ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200"><i data-lucide="clock" class="w-3 h-3"></i> ยังไม่จ่าย</span>`
-                        : ''
-                    }
-                  </div>
-                  <div class="flex items-center gap-3 text-xs mt-0.5">
-                    <span class="text-indigo-600 font-semibold">บัตร: ${formatCurrency(cardSum)}</span>
-                    <span class="text-slate-300">|</span>
-                    <span class="text-emerald-600 font-semibold">โอนสด: ${formatCurrency(cashSum)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-2 ml-auto flex-wrap">
-                <!-- Interactive Real-time Paid Toggle Button -->
-                <button type="button" onclick="togglePersonPaid('${person.id}')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 border shadow-xs transition active:scale-95 ${
-                  personPaid
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
-                    : 'bg-white hover:bg-emerald-50 text-rose-600 hover:text-emerald-700 border-rose-300 hover:border-emerald-400'
-                }">
-                  <i data-lucide="${personPaid ? 'check-square' : 'square'}" class="w-4 h-4"></i>
-                  <span>${personPaid ? 'จ่ายแล้ว ✓' : 'กดยืนยันจ่ายแล้ว'}</span>
-                </button>
-
-                <button onclick="copyPersonSummary('${person.id}')" title="คัดลอกสรุปยอดส่งไลน์" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-semibold flex items-center gap-1.5 border border-slate-200 transition">
-                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                  <span class="hidden sm:inline">คัดลอกสรุป</span>
-                </button>
-                <div class="text-right ${personPaid ? 'bg-emerald-900' : 'bg-slate-900'} text-white px-3.5 py-2 rounded-2xl">
-                  <div class="text-[10px] text-slate-300 leading-none">ยอดรวมสุทธิ</div>
-                  <div class="text-sm sm:text-base font-extrabold font-num mt-0.5">${formatCurrency(grandSum)}</div>
-                </div>
-              </div>
-            </div>
-
-            ${personTxs.length === 0 ? `
-              <div class="p-5 text-center text-xs text-slate-400 flex items-center justify-center gap-3">
-                <span>ยังไม่มีรายการบัตรเครดิตหรือโอนเงินสดในรอบบิลนี้</span>
-                <button onclick="openAddModalForPerson('${person.id}')" class="text-indigo-600 font-semibold hover:underline">+ เพิ่มรายการให้ ${person.name}</button>
-              </div>
-            ` : `
-              <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                
-                <!-- Column 1: Credit Cards Used by Person -->
-                <div class="space-y-2.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                      <i data-lucide="credit-card" class="w-4 h-4 text-indigo-600"></i>
-                      รายการบัตรเครดิต (${sortedCardIds.length} ใบ)
-                    </span>
-                    <span class="text-xs font-bold font-num text-indigo-700">${formatCurrency(cardSum)}</span>
-                  </div>
-
-                  ${sortedCardIds.length === 0 ? `
-                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-400 text-center">
-                      ไม่มียอดบัตรเครดิต
-                    </div>
-                  ` : sortedCardIds.map(cid => {
-                    const txsOnCard = byCard[cid];
-                    const sub = txsOnCard.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-                    const cardMeta = MASTER_CARDS.find(c => c.id === cid);
-                    const bStyle = cardMeta ? BANK_STYLES[cardMeta.bank] : BANK_STYLES['BBL'];
-                    const sched = cardMeta ? getCardPeriodSchedule(cardMeta, state.selectedYear, state.selectedMonth) : null;
-
-                    return `
-                      <div class="rounded-2xl border border-slate-200/90 overflow-hidden bg-slate-50/40">
-                        <div class="px-3 py-2 bg-white border-b border-slate-100 flex items-center justify-between gap-2">
-                          <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                            <span class="w-2 h-2 rounded-full ${bStyle.bg} shrink-0"></span>
-                            <span class="text-xs font-extrabold font-num text-slate-800">${getCardDisplayName(cid)}</span>
-                            ${sched ? `<span class="text-[10px] text-slate-500">(${sched.dueLabel})</span>` : ''}
-                          </div>
-                          <span class="text-xs font-bold font-num text-indigo-700 shrink-0">${formatCurrency(sub)}</span>
-                        </div>
-                        <div class="divide-y divide-slate-100">
-                          ${txsOnCard.map(t => `
-                            <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                              <div class="min-w-0">
-                                <div class="font-medium text-slate-800 truncate">${t.note || 'รูดบัตรเครดิต'}</div>
-                                <div class="text-[10px] text-slate-400">วันที่ใช้: ${formatShortDate(t.txDate)}</div>
-                              </div>
-                              <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="font-bold font-num text-slate-700">${formatCurrency(t.amount)}</span>
-                                <button onclick="deleteExpense('${t.id}')" class="text-slate-300 hover:text-rose-500 p-0.5">
-                                  <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
-                                </button>
-                              </div>
-                            </div>
-                          `).join('')}
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-
-                <!-- Column 2: Cash Transfers by Person -->
-                <div class="space-y-2.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                      <i data-lucide="banknote" class="w-4 h-4 text-emerald-600"></i>
-                      ยอดโอนเงินสด (${cashTxs.length} รายการ)
-                    </span>
-                    <div class="flex items-center gap-2">
-                      <button onclick="openCashSlipModalForPerson('${person.id}')" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 flex items-center gap-1 transition">
-                        <i data-lucide="plus" class="w-3 h-3"></i> แนบสลิป
-                      </button>
-                      <span class="text-xs font-bold font-num text-emerald-700">${formatCurrency(cashSum)}</span>
-                    </div>
-                  </div>
-
-                  ${cashTxs.length === 0 ? `
-                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-400 text-center">
-                      ไม่มียอดโอนเงินสด
-                    </div>
-                  ` : `
-                    <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/30 divide-y divide-emerald-100">
-                      ${cashTxs.map(t => `
-                        <div class="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
-                          <div class="flex items-center gap-2.5 min-w-0">
-                            ${t.slipImage ? `
-                              <button onclick="openSlipViewer('${t.id}')" title="แตะเพื่อดูรูปสลิป" class="relative w-10 h-12 rounded-xl overflow-hidden border border-emerald-300 shadow-xs shrink-0 group cursor-zoom-in">
-                                <img src="${t.slipImage}" alt="สลิปโอนเงิน" class="w-full h-full object-cover group-hover:scale-105 transition">
-                                <span class="absolute bottom-0 inset-x-0 bg-emerald-900/75 text-white text-[8px] font-bold text-center py-0.2">สลิป</span>
-                              </button>
-                            ` : `
-                              <button onclick="editExpenseWithSlip('${t.id}')" title="เพิ่มรูปสลิปให้รายการนี้" class="w-10 h-12 rounded-xl border border-dashed border-emerald-300 bg-white/80 hover:bg-emerald-100/70 text-emerald-600 flex flex-col items-center justify-center shrink-0 transition">
-                                <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
-                                <span class="text-[8px] font-semibold mt-0.5">+สลิป</span>
-                              </button>
-                            `}
-                            <div class="min-w-0">
-                              <div class="font-semibold text-slate-800 truncate">${t.note || 'โอนเงินสด'}</div>
-                              <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
-                                <span class="text-[10px] text-emerald-700">วันที่โอน: ${formatShortDate(t.txDate)}</span>
-                                ${t.slipImage ? `
-                                  <button onclick="openSlipViewer('${t.id}')" class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition">
-                                    <i data-lucide="eye" class="w-2.5 h-2.5"></i> ดูสลิป
-                                  </button>
-                                ` : `
-                                  <button onclick="editExpenseWithSlip('${t.id}')" class="text-[10px] font-semibold text-emerald-700 underline hover:text-emerald-900">
-                                    + แนบสลิป
-                                  </button>
-                                `}
-                              </div>
-                            </div>
-                          </div>
-                          <div class="flex items-center gap-1 shrink-0">
-                            <span class="font-bold font-num text-emerald-700">${formatCurrency(t.amount)}</span>
-                            <button onclick="editExpense('${t.id}')" title="แก้ไข" class="text-slate-400 hover:text-indigo-600 p-1">
-                              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <button onclick="deleteExpense('${t.id}')" title="ลบ" class="text-slate-300 hover:text-rose-500 p-1">
-                              <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
-                            </button>
-                          </div>
-                        </div>
-                      `).join('')}
-                    </div>
-                  `}
-                </div>
-
-              </div>
-            `}
-          </div>
-        `;
-      });
-
-      container.innerHTML = html;
-    }
-
-    function renderCardDropdown() {
-      const select = document.getElementById('cardSelect');
-      if (!select) return;
-      const currentVal = select.value;
-      select.innerHTML = MASTER_CARDS.map(card => `
-        <option value="${card.id}">${getCardDisplayName(card)} — (สรุปยอดวันที่ ${card.closingDay} / จ่ายวันที่ ${card.dueDay}${card.dueDay < card.closingDay ? ' เดือนหน้า' : ''})</option>
-      `).join('');
-      if (currentVal && MASTER_CARDS.some(c => c.id === currentVal)) {
-        select.value = currentVal;
-      }
-    }
-
-    function renderFormPersonGrid() {
-      const grid = document.getElementById('formPersonGrid');
-      if (!grid) return;
-      const selectedId = document.getElementById('selectedPersonId').value || getAllPeople()[0].id;
-      document.getElementById('selectedPersonId').value = selectedId;
-
-      grid.innerHTML = getAllPeople().map(p => {
-        const isSelected = p.id === selectedId;
-        return `
-          <button type="button" onclick="selectFormPerson('${p.id}')" class="p-2 rounded-xl border text-center flex flex-col items-center justify-center gap-1 transition ${
-            isSelected
-              ? `${p.bg} ${p.text} ${p.border} ring-2 ring-indigo-500 font-bold shadow-2xs`
-              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100 font-medium'
-          }">
-            <i data-lucide="${p.icon}" class="w-4 h-4 ${p.text}"></i>
-            <span class="text-[11px] truncate w-full">${p.name}</span>
-          </button>
-        `;
-      }).join('');
-    }
-
-    function renderManagePeopleModal() {
-      const listEl = document.getElementById('managePeopleList');
-      const pickerEl = document.getElementById('newPersonIconPicker');
-      const counterEl = document.getElementById('customSlotCounter');
-      const slotsTextEl = document.getElementById('slotsRemainingText');
-      const submitBtn = document.getElementById('addPersonSubmitBtn');
-
-      if (!listEl || !pickerEl) return;
-
-      const remaining = 5 - state.customPeople.length;
-      counterEl.textContent = `ว่าง ${remaining} ช่อง`;
-      slotsTextEl.textContent = `เพิ่มคนเพิ่มได้อีก ${remaining} คน (สูงสุด 16 คน)`;
-      submitBtn.disabled = remaining <= 0;
-      submitBtn.classList.toggle('opacity-50', remaining <= 0);
-
-      pickerEl.innerHTML = EXTRA_ICON_CHOICES.map((choice, idx) => {
-        const active = state.selectedNewIconIdx === idx;
-        return `
-          <button type="button" onclick="selectNewIconChoice(${idx})" class="w-9 h-9 rounded-xl ${choice.bg} ${choice.text} border ${choice.border} flex items-center justify-center shrink-0 transition ${
-            active ? 'ring-2 ring-indigo-600 scale-105' : 'opacity-75 hover:opacity-100'
-          }">
-            <i data-lucide="${choice.icon}" class="w-4 h-4"></i>
-          </button>
-        `;
-      }).join('');
-
-      listEl.innerHTML = getAllPeople().map(p => `
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl ${p.bg} ${p.text} border ${p.border} flex items-center justify-center">
-              <i data-lucide="${p.icon}" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <div class="text-xs font-bold text-slate-800">${p.name}</div>
-              <div class="text-[10px] text-slate-400">${p.isDefault ? 'รายชื่อหลัก' : 'รายชื่อเพิ่มเติม'}</div>
-            </div>
-          </div>
-          ${p.isDefault
-            ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-200/70 text-slate-500">ค่าเริ่มต้น</span>`
-            : `<button type="button" onclick="removeCustomPerson('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold">ลบ</button>`
-          }
-        </div>
-      `).join('');
-    }
-
-    // =========================================================================
-    // 10. IMAGE COMPRESSION & GEMINI AI SLIP READER
-    // =========================================================================
-    function compressSlipImage(file, maxWidth = 600, quality = 0.72) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            let width = img.width;
-            let height = img.height;
-            if (width > maxWidth) {
-              height = Math.round((height * maxWidth) / width);
-              width = maxWidth;
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-            resolve(canvas.toDataURL('image/jpeg', quality));
-          };
-          img.onerror = reject;
-          img.src = e.target.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    window.clearAttachedSlip = function() {
-      document.getElementById('attachedSlipBase64').value = '';
-      document.getElementById('slipFileInput').value = '';
-      document.getElementById('slipPreviewBox').classList.add('hidden');
-    };
-
-    window.handleSlipUpload = async function(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-
-      const previewBox = document.getElementById('slipPreviewBox');
-      const previewImg = document.getElementById('slipPreviewImg');
-      const statusEl = document.getElementById('slipAiStatus');
-      const summaryEl = document.getElementById('slipAiSummary');
-
-      previewBox.classList.remove('hidden');
-      statusEl.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4 animate-spin"></i> กำลังอ่านสลิปด้วย AI...`;
-      summaryEl.textContent = 'ระบบกำลังสกัดยอดเงิน วันที่ และแนบรูปสลิป...';
+      const idx = container.querySelectorAll('.batch-expense-row').length;
+      const html = createBatchRowHtml(
+        idx,
+        prefill?.txDate || firstRowDate,
+        prefill?.amount || '',
+        prefill?.note || '',
+        prefill?.personId || firstRowPerson,
+        idx === 0,
+        Boolean(document.getElementById('editExpenseId').value)
+      );
+      container.insertAdjacentHTML('beforeend', html);
+      updateBatchTotals();
+      updateBillingPreview();
       lucide.createIcons();
+    };
 
-      try {
-        const compressedDataUrl = await compressSlipImage(file, 600, 0.72);
-        document.getElementById('attachedSlipBase64').value = compressedDataUrl;
-        previewImg.src = compressedDataUrl;
+    window.removeBatchExpenseRow = function(btn) {
+      const row = btn.closest('.batch-expense-row');
+      if (row) row.remove();
+      document.querySelectorAll('#batchExpenseRowsContainer .batch-expense-row').forEach((el, i) => {
+        const label = el.querySelector('span');
+        if (label) label.textContent = `รายการที่ ${i + 1}`;
+      });
+      updateBatchTotals();
+      updateBillingPreview();
+    };
 
-        const base64Data = compressedDataUrl.split(',')[1];
-        const cardListStr = MASTER_CARDS.map(c => c.name).join(', ');
-        const peopleListStr = getAllPeople().map(p => `${p.id}:${p.name}`).join(', ');
-
-        const promptText = `Analyze this Thai bank transfer slip or credit card receipt image.
-Extract the following details accurately in JSON:
-1. "amount": numeric amount in THB (e.g. 1250.50).
-2. "txDate": transaction date in YYYY-MM-DD format (convert Buddhist Era year like 2569 to 2026 if present; if year is unclear, assume 2026-12).
-3. "paymentType": "card" if it is a credit card slip/receipt, or "cash" if it is a PromptPay/bank account cash transfer slip.
-4. "matchedCardId": if any 4-digit card suffix matches one of [${cardListStr}], return that exact card ID, else empty string "".
-5. "matchedPersonId": if sender/receiver name matches one of [${peopleListStr}], return that person ID, else empty string "".
-6. "note": short Thai summary of bank transfer recipient, sender, or merchant memo.`;
-
-        const payload = {
-          contents: [{
-            role: "user",
-            parts: [
-              { text: promptText },
-              { inlineData: { mimeType: "image/jpeg", data: base64Data } }
-            ]
-          }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                amount: { type: "NUMBER" },
-                txDate: { type: "STRING" },
-                paymentType: { type: "STRING" },
-                matchedCardId: { type: "STRING" },
-                matchedPersonId: { type: "STRING" },
-                note: { type: "STRING" }
-              }
-            }
-          }
-        };
-
-        const storedCloud = getStoredCloudConfig();
-        const apiKey = (storedCloud && storedCloud.geminiApiKey) ? storedCloud.geminiApiKey : "";
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-
-        let responseData = null;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          const res = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          if (res.ok) {
-            responseData = await res.json();
-            break;
-          }
-          await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt)));
-        }
-
-        const rawText = responseData?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) throw new Error('No AI response');
-
-        const parsed = JSON.parse(rawText);
-
-        if (parsed.amount > 0) {
-          document.getElementById('txAmountInput').value = parsed.amount;
-        }
-        if (parsed.txDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.txDate)) {
-          document.getElementById('txDateInput').value = parsed.txDate;
-        }
-        if (parsed.paymentType === 'cash' || parsed.paymentType === 'card') {
-          const radio = document.querySelector(`input[name="paymentType"][value="${parsed.paymentType}"]`);
-          if (radio) {
-            radio.checked = true;
-            togglePaymentType();
-          }
-        }
-        if (parsed.matchedCardId && MASTER_CARDS.some(c => c.id === parsed.matchedCardId)) {
-          document.getElementById('cardSelect').value = parsed.matchedCardId;
-        }
-        if (parsed.matchedPersonId && getAllPeople().some(p => p.id === parsed.matchedPersonId)) {
-          selectFormPerson(parsed.matchedPersonId);
-        }
-        if (parsed.note) {
-          document.getElementById('txNoteInput').value = parsed.note;
-        }
-
-        updateBillingPreview();
-
-        statusEl.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> <span class="text-emerald-700">อ่านสลิปสำเร็จ! รูปสลิปพร้อมบันทึก</span>`;
-        summaryEl.textContent = `ยอด ${formatCurrency(parsed.amount || 0)} • ${parsed.note || 'ตรวจสอบข้อมูลและกดบันทึก'}`;
-        lucide.createIcons();
-        showToast('อ่านสลิปและแนบรูปเรียบร้อยแล้ว');
-
-      } catch (err) {
-        statusEl.innerHTML = `<i data-lucide="image" class="w-4 h-4 text-emerald-600"></i> <span class="text-emerald-700">แนบรูปสลิปแล้ว (กรอกยอดเงินด้านล่าง)</span>`;
-        summaryEl.textContent = 'รูปสลิปถูกแนบไว้ในรายการนี้เรียบร้อย สามารถกรอกยอดเงินและกดบันทึกได้ทันที';
-        lucide.createIcons();
+    window.updateBatchTotals = function() {
+      const rows = document.querySelectorAll('#batchExpenseRowsContainer .batch-expense-row');
+      let sum = 0;
+      rows.forEach(r => {
+        const val = parseFloat(r.querySelector('.batch-amount')?.value) || 0;
+        sum += val;
+      });
+      const strip = document.getElementById('batchSummaryStrip');
+      const submitBtn = document.getElementById('saveExpenseSubmitBtn');
+      if (strip) {
+        strip.classList.toggle('hidden', rows.length <= 1);
+        document.getElementById('batchRowCount').textContent = rows.length;
+        document.getElementById('batchTotalAmount').textContent = formatCurrency(sum);
+      }
+      if (submitBtn) {
+        submitBtn.textContent = rows.length > 1 ? `บันทึกทั้งหมด (${rows.length} รายการ)` : 'บันทึกรายการ';
       }
     };
 
-    // =========================================================================
-    // 11. CRUD OPERATIONS (SAVE, EDIT, DELETE, SEED)
-    // =========================================================================
     window.setEntryMode = function(mode) {
       const manualBtn = document.getElementById('modeManualBtn');
       const slipBtn = document.getElementById('modeSlipBtn');
@@ -2250,22 +897,28 @@ Extract the following details accurately in JSON:
     };
 
     window.openAddModal = function() {
-      document.getElementById('expenseModalTitle').textContent = 'บันทึกรายจ่ายใหม่';
+      document.getElementById('expenseModalTitle').textContent = 'บันทึกรายจ่ายใหม่ (ลงได้หลายรายการ)';
       document.getElementById('editExpenseId').value = '';
       document.getElementById('expenseForm').reset();
       clearAttachedSlip();
       setEntryMode('manual');
 
+      const addRowBtn = document.getElementById('addBatchRowBtn');
+      if (addRowBtn) addRowBtn.classList.remove('hidden');
+
       const cardRadio = document.querySelector('input[name="paymentType"][value="card"]');
       if (cardRadio) cardRadio.checked = true;
       togglePaymentType();
 
-      const defaultMonth = state.selectedMonth === 'ALL' ? 12 : state.selectedMonth;
-      const defaultDate = `${state.selectedYear}-${String(defaultMonth).padStart(2, '0')}-04`;
-      document.getElementById('txDateInput').value = defaultDate;
-
-      selectFormPerson(getAllPeople()[0].id);
+      const defaultPerson = getAllPeople()[0].id;
+      document.getElementById('selectedPersonId').value = defaultPerson;
+      renderFormPersonGrid();
       renderCardDropdown();
+
+      const rowsContainer = document.getElementById('batchExpenseRowsContainer');
+      rowsContainer.innerHTML = '';
+      addBatchExpenseRow();
+
       updateBillingPreview();
       document.getElementById('expenseModal').classList.remove('hidden');
       lucide.createIcons();
@@ -2307,47 +960,57 @@ Extract the following details accurately in JSON:
       const editId = document.getElementById('editExpenseId').value;
       const paymentType = document.querySelector('input[name="paymentType"]:checked').value;
       const cardId = paymentType === 'card' ? document.getElementById('cardSelect').value : '';
-      const personId = document.getElementById('selectedPersonId').value;
-      const txDate = document.getElementById('txDateInput').value;
-      const amount = parseFloat(document.getElementById('txAmountInput').value);
-      const note = document.getElementById('txNoteInput').value.trim();
       const slipImage = document.getElementById('attachedSlipBase64').value || '';
 
-      if (!txDate || isNaN(amount) || amount <= 0) {
-        showToast('กรุณาระบุวันที่และจำนวนเงินให้ถูกต้อง');
-        return;
+      const rowEls = document.querySelectorAll('#batchExpenseRowsContainer .batch-expense-row');
+      const itemsToSave = [];
+
+      for (const row of rowEls) {
+        const txDate = row.querySelector('.batch-date')?.value;
+        const amount = parseFloat(row.querySelector('.batch-amount')?.value);
+        const personId = row.querySelector('.batch-person')?.value || document.getElementById('selectedPersonId').value;
+        const note = row.querySelector('.batch-note')?.value.trim();
+
+        if (!txDate || isNaN(amount) || amount <= 0) {
+          showToast('กรุณาระบุวันที่และจำนวนเงินให้ครบทุกรายการ');
+          return;
+        }
+
+        itemsToSave.push({
+          paymentType,
+          cardId,
+          personId,
+          txDate,
+          amount,
+          note: note || (paymentType === 'cash' ? 'โอนเงินสด' : 'รูดบัตรเครดิต'),
+          slipImage,
+          updatedAt: new Date().toISOString()
+        });
       }
 
-      const payload = {
-        paymentType,
-        cardId,
-        personId,
-        txDate,
-        amount,
-        note: note || (paymentType === 'cash' ? 'โอนเงินสด' : 'รูดบัตรเครดิต'),
-        slipImage,
-        updatedAt: new Date().toISOString()
-      };
+      if (itemsToSave.length === 0) return;
 
       closeAddModal();
 
-      const cycle = calculateBillingCycle(txDate, paymentType, cardId);
-      if (cycle.billingYear >= 2026) {
-        document.getElementById('yearFilter').value = String(cycle.billingYear);
+      const firstCycle = calculateBillingCycle(itemsToSave[0].txDate, paymentType, cardId);
+      if (firstCycle.billingYear >= 2026) {
+        document.getElementById('yearFilter').value = String(firstCycle.billingYear);
         populateMonthDropdown();
-        document.getElementById('monthFilter').value = String(cycle.billingMonth);
-        state.selectedYear = cycle.billingYear;
-        state.selectedMonth = cycle.billingMonth;
+        document.getElementById('monthFilter').value = String(firstCycle.billingMonth);
+        state.selectedYear = firstCycle.billingYear;
+        state.selectedMonth = firstCycle.billingMonth;
       }
 
       if (db && state.user) {
         try {
           if (editId) {
-            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mix_transactions', editId), payload);
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mix_transactions', editId), itemsToSave[0]);
             showToast('อัปเดตรายการเรียบร้อย');
           } else {
-            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'mix_transactions'), payload);
-            showToast(slipImage ? `บันทึกพร้อมสลิปสำเร็จ (${cycle.label})` : `บันทึกสำเร็จ (รอบบิล ${cycle.label})`);
+            for (const payload of itemsToSave) {
+              await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'mix_transactions'), payload);
+            }
+            showToast(`บันทึก ${itemsToSave.length} รายการสำเร็จ (${firstCycle.label})`);
           }
         } catch (err) {
           console.error('Save error:', err);
@@ -2356,13 +1019,15 @@ Extract the following details accurately in JSON:
       } else {
         if (editId) {
           const idx = state.transactions.findIndex(t => t.id === editId);
-          if (idx > -1) state.transactions[idx] = { id: editId, ...payload };
+          if (idx > -1) state.transactions[idx] = { id: editId, ...itemsToSave[0] };
         } else {
-          state.transactions.unshift({ id: 'local_' + Date.now(), ...payload });
+          itemsToSave.forEach((payload, i) => {
+            state.transactions.unshift({ id: `local_${Date.now()}_${i}`, ...payload });
+          });
         }
         persistLocalData();
         renderAll();
-        showToast(slipImage ? `บันทึกพร้อมสลิปสำเร็จ (${cycle.label})` : `บันทึกสำเร็จ (รอบบิล ${cycle.label})`);
+        showToast(`บันทึก ${itemsToSave.length} รายการสำเร็จ (${firstCycle.label})`);
       }
     };
 
@@ -2389,6 +1054,8 @@ Extract the following details accurately in JSON:
       openAddModal();
       document.getElementById('expenseModalTitle').textContent = 'แก้ไขรายการใช้จ่าย';
       document.getElementById('editExpenseId').value = tx.id;
+      const addRowBtn = document.getElementById('addBatchRowBtn');
+      if (addRowBtn) addRowBtn.classList.add('hidden');
 
       const radio = document.querySelector(`input[name="paymentType"][value="${tx.paymentType || 'card'}"]`);
       if (radio) radio.checked = true;
@@ -2396,9 +1063,15 @@ Extract the following details accurately in JSON:
 
       if (tx.cardId) document.getElementById('cardSelect').value = tx.cardId;
       selectFormPerson(tx.personId);
-      document.getElementById('txDateInput').value = tx.txDate;
-      document.getElementById('txAmountInput').value = tx.amount;
-      document.getElementById('txNoteInput').value = tx.note || '';
+
+      const rowsContainer = document.getElementById('batchExpenseRowsContainer');
+      rowsContainer.innerHTML = '';
+      addBatchExpenseRow({
+        txDate: tx.txDate,
+        amount: tx.amount,
+        note: tx.note || '',
+        personId: tx.personId
+      });
 
       if (tx.slipImage) {
         setEntryMode('slip');
@@ -2903,6 +1576,9 @@ Extract the following details accurately in JSON:
 
     window.selectFormPerson = function(personId) {
       document.getElementById('selectedPersonId').value = personId;
+      document.querySelectorAll('#batchExpenseRowsContainer .batch-person').forEach(sel => {
+        sel.value = personId;
+      });
       renderFormPersonGrid();
       lucide.createIcons();
     };
@@ -2910,9 +1586,9 @@ Extract the following details accurately in JSON:
     window.updateBillingPreview = function() {
       const paymentType = document.querySelector('input[name="paymentType"]:checked').value;
       const cardId = document.getElementById('cardSelect').value;
-      const txDate = document.getElementById('txDateInput').value;
+      const firstRowDate = document.querySelector('#batchExpenseRowsContainer .batch-date')?.value;
 
-      const cycle = calculateBillingCycle(txDate, paymentType, cardId);
+      const cycle = calculateBillingCycle(firstRowDate, paymentType, cardId);
       document.getElementById('previewBillingMonth').textContent = cycle.label;
       document.getElementById('previewDueInfo').textContent = cycle.isRolledOver
         ? `⚡ เลยวันสรุปยอดแล้ว -> ปัดไปรอบบิล ${cycle.label} (${cycle.dueText})`
