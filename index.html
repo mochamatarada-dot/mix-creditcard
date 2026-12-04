@@ -200,7 +200,7 @@
           <!-- Search input -->
           <div class="relative flex-1 min-w-[180px]">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input type="text" id="cardSearchInput" placeholder="ค้นหาเลขบัตร, ชื่อต่อท้าย (เช่น M VISA), ชื่อคน..." class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" id="cardSearchInput" placeholder="ค้นหาเลขบัตร, ชื่อต่อท้าย (M VISA), หัวข้อ, รายการ, ชื่อคน..." class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
@@ -415,7 +415,7 @@
             <input type="hidden" id="selectedPersonId" required>
           </div>
 
-          <!-- Date & Amount Row -->
+          <!-- Date, Amount, Category Topic & Short Item Title Rows -->
           <div class="space-y-2.5">
             <div class="flex items-center justify-between">
               <label class="text-xs font-bold text-slate-700">รายการใช้จ่าย (เพิ่มได้หลายรายการพร้อมกัน)</label>
@@ -436,7 +436,7 @@
           </div>
 
           <!-- Live Billing Cycle Calculation Preview -->
-          <div id="billingPreviewBox" class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200/80 text-xs space-y-1">
+          <div id="billingPreviewBox" class="p-3 rounded-2xl bg-indigo-5 border border-indigo-200/80 text-xs space-y-1">
             <div class="flex items-center justify-between">
               <span class="text-indigo-700 font-medium">รอบบิลที่ลงบัญชี:</span>
               <span id="previewBillingMonth" class="font-bold text-indigo-950 bg-white px-2 py-0.5 rounded-lg border border-indigo-200">Dec/2026</span>
@@ -757,6 +757,17 @@
       'KBANK-3312': 'LINE'
     };
 
+    const QUICK_CATEGORIES = [
+      'ท่องเที่ยว',
+      'ออนไลน์',
+      'อาหาร',
+      'ช้อปปิ้ง',
+      'เดินทาง/น้ำมัน',
+      'ของใช้/บิล',
+      'ผ่อนสินค้า',
+      'อื่นๆ'
+    ];
+
     const BANK_STYLES = {
       'AEON': { label: 'AEON อิออน', bg: 'bg-fuchsia-600', softBg: 'bg-fuchsia-50', text: 'text-fuchsia-700', border: 'border-fuchsia-200' },
       'BBL': { label: 'BBL กรุงเทพ', bg: 'bg-blue-800', softBg: 'bg-blue-50', text: 'text-blue-800', border: 'border-blue-200' },
@@ -772,14 +783,14 @@
       { id: 'p_mix', name: 'MIX', icon: 'crown', bg: 'bg-indigo-100', text: 'text-indigo-700', border: 'border-indigo-200', isDefault: true },
       { id: 'p_pai', name: 'PAI', icon: 'sparkles', bg: 'bg-violet-100', text: 'text-violet-700', border: 'border-violet-200', isDefault: true },
       { id: 'p_luzern', name: 'LUZERN', icon: 'mountain', bg: 'bg-sky-100', text: 'text-sky-700', border: 'border-sky-200', isDefault: true },
+      { id: 'p_paesh', name: "P'AESH", icon: 'award', bg: 'bg-amber-100', text: 'text-amber-800', border: 'border-amber-200', isDefault: true },
+      { id: 'p_milk', name: 'MILK', icon: 'heart', bg: 'bg-pink-100', text: 'text-pink-700', border: 'border-pink-200', isDefault: true },
       { id: 'p_cherry', name: 'CHERRY', icon: 'cherry', bg: 'bg-rose-100', text: 'text-rose-700', border: 'border-rose-200', isDefault: true },
+      { id: 'p_jinny', name: 'JINNY', icon: 'flower-2', bg: 'bg-fuchsia-100', text: 'text-fuchsia-700', border: 'border-fuchsia-200', isDefault: true },
+      { id: 'p_joe', name: 'JOE', icon: 'zap', bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-200', isDefault: true },
       { id: 'p_phukan', name: 'PHUKAN', icon: 'compass', bg: 'bg-teal-100', text: 'text-teal-700', border: 'border-teal-200', isDefault: true },
-      { id: 'p_joe', name: 'JOE', icon: 'zap', bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-200', isDefault: true },
-      { id: 'p_nan', name: 'NAN', icon: 'flower-2', bg: 'bg-pink-100', text: 'text-pink-700', border: 'border-pink-200', isDefault: true },
-      { id: 'p_ann', name: 'ANN', icon: 'heart', bg: 'bg-red-100', text: 'text-red-700', border: 'border-red-200', isDefault: true },
-      { id: 'p_nook', name: 'NOOK', icon: 'star', bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-200', isDefault: true },
-      { id: 'p_aom', name: 'AOM', icon: 'sun', bg: 'bg-yellow-100', text: 'text-yellow-700', border: 'border-yellow-200', isDefault: true },
-      { id: 'p_ning', name: 'NING', icon: 'moon', bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200', isDefault: true }
+      { id: 'p_pan', name: 'PAN', icon: 'sun', bg: 'bg-yellow-100', text: 'text-yellow-700', border: 'border-yellow-200', isDefault: true },
+      { id: 'p_mp', name: 'MP', icon: 'star', bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200', isDefault: true }
     ];
 
     const EXTRA_ICON_CHOICES = [
@@ -921,6 +932,15 @@
         box.classList.remove('opacity-100', 'translate-y-0');
         box.classList.add('opacity-0', '-translate-y-2');
       }, 2800);
+    }
+
+    function formatTxTitleHtml(tx, fallbackLabel) {
+      const cat = (tx.category || '').trim();
+      const note = (tx.note || '').trim() || fallbackLabel;
+      const catBadge = cat
+        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-violet-100 text-violet-800 border border-violet-200/80 mr-1">#${cat}</span>`
+        : '';
+      return `${catBadge}<span class="font-semibold text-slate-800">${note}</span>`;
     }
 
     // =========================================================================
@@ -1208,7 +1228,9 @@
             || displayName.toLowerCase().includes(query)
             || cardTxs.some(t => {
               const p = getPersonById(t.personId);
-              return (t.note || '').toLowerCase().includes(query) || p.name.toLowerCase().includes(query);
+              return (t.note || '').toLowerCase().includes(query)
+                || (t.category || '').toLowerCase().includes(query)
+                || p.name.toLowerCase().includes(query);
             });
 
           if (!matchesSearch) return;
@@ -1281,7 +1303,7 @@
                             ${person.name}
                           </span>
                           <div class="min-w-0">
-                            <div class="text-xs sm:text-sm font-medium text-slate-800 truncate">${tx.note || 'รูดบัตรเครดิต'}</div>
+                            <div class="text-xs sm:text-sm truncate">${formatTxTitleHtml(tx, 'รูดบัตรเครดิต')}</div>
                             <div class="text-[10px] text-slate-400">${formatShortDate(tx.txDate)}</div>
                           </div>
                         </div>
@@ -1485,7 +1507,7 @@
                             : `<span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-100 text-indigo-800 shrink-0">💳 ${getCardDisplayName(tx.cardId)}</span>`
                           }
                           <div class="min-w-0">
-                            <div class="text-xs sm:text-sm font-medium text-slate-800 truncate">${tx.note || (isCash ? 'โอนเงินสด' : 'รูดบัตรเครดิต')}</div>
+                            <div class="text-xs sm:text-sm truncate">${formatTxTitleHtml(tx, isCash ? 'โอนเงินสด' : 'รูดบัตรเครดิต')}</div>
                             <div class="text-[10px] text-slate-400">${formatShortDate(tx.txDate)}</div>
                           </div>
                         </div>
@@ -1557,9 +1579,15 @@
       }
 
       if (list) {
-        list.innerHTML = getAllPeople().map(p => `
+        const allPeopleList = getAllPeople();
+        list.innerHTML = allPeopleList.map((p, idx) => `
           <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
             <div class="flex items-center gap-2">
+              <div class="flex flex-col gap-0.5">
+                <button type="button" onclick="movePersonPosition('${p.id}', -1)" ${idx === 0 ? 'disabled' : ''} title="เลื่อนขึ้น" class="w-5 h-4 rounded bg-white border border-slate-200 hover:bg-indigo-50 text-slate-600 disabled:opacity-30 flex items-center justify-center text-[9px]">▲</button>
+                <button type="button" onclick="movePersonPosition('${p.id}', 1)" ${idx === allPeopleList.length - 1 ? 'disabled' : ''} title="เลื่อนลง" class="w-5 h-4 rounded bg-white border border-slate-200 hover:bg-indigo-50 text-slate-600 disabled:opacity-30 flex items-center justify-center text-[9px]">▼</button>
+              </div>
+              <span class="text-xs font-extrabold text-slate-400 w-5 text-center">${idx + 1}.</span>
               <span class="w-8 h-8 rounded-xl ${p.bg} ${p.text} border ${p.border} flex items-center justify-center">
                 <i data-lucide="${p.icon}" class="w-4 h-4"></i>
               </span>
@@ -1655,7 +1683,7 @@
           body: JSON.stringify({
             contents: [{
               parts: [
-                { text: 'Extract payment slip details in JSON format with keys: amount (number), txDate (YYYY-MM-DD), note (short Thai description). Return ONLY valid JSON.' },
+                { text: 'Extract payment slip details in JSON format with keys: amount (number), txDate (YYYY-MM-DD), category (one of ท่องเที่ยว, ออนไลน์, อาหาร, ช้อปปิ้ง, เดินทาง/น้ำมัน, ของใช้/บิล, ผ่อนสินค้า, อื่นๆ), note (short Thai description). Return ONLY valid JSON.' },
                 { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
               ]
             }]
@@ -1671,6 +1699,7 @@
           if (firstRow) {
             if (parsed.amount) firstRow.querySelector('.batch-amount').value = parsed.amount;
             if (parsed.txDate) firstRow.querySelector('.batch-date').value = parsed.txDate;
+            if (parsed.category) firstRow.querySelector('.batch-category').value = parsed.category;
             if (parsed.note) firstRow.querySelector('.batch-note').value = parsed.note;
             updateBatchTotals();
             updateBillingPreview();
@@ -1804,14 +1833,27 @@
     }
 
     // =========================================================================
-    // 11. MULTI-ITEM BATCH ENTRY & CRUD OPERATIONS (SAVE, EDIT, DELETE, SEED)
+    // 11. MULTI-ITEM BATCH ENTRY & CRUD OPERATIONS (WITH TOPIC + SHORT ITEM NAME)
     // =========================================================================
-    let batchRowCounter = 0;
+    window.pickQuickCategory = function(btn, catName) {
+      const row = btn.closest('.batch-expense-row');
+      if (!row) return;
+      const catInput = row.querySelector('.batch-category');
+      if (catInput) {
+        catInput.value = catName;
+        catInput.focus();
+      }
+    };
 
-    function createBatchRowHtml(rowIdx, defaultDate, defaultAmount = '', defaultNote = '', defaultPersonId = '', isFirstRow = false, isEditMode = false) {
+    function createBatchRowHtml(rowIdx, defaultDate, defaultAmount = '', defaultNote = '', defaultPersonId = '', defaultCategory = '', isFirstRow = false, isEditMode = false) {
       const people = getAllPeople();
       const chosenPerson = defaultPersonId || document.getElementById('selectedPersonId')?.value || people[0].id;
       const personOptions = people.map(p => `<option value="${p.id}" ${p.id === chosenPerson ? 'selected' : ''}>${p.name}</option>`).join('');
+      const quickCatPills = QUICK_CATEGORIES.map(cat => `
+        <button type="button" onclick="pickQuickCategory(this, '${cat}')" class="px-2 py-0.5 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200/80 text-[10px] font-semibold transition">
+          #${cat}
+        </button>
+      `).join('');
 
       return `
         <div class="batch-expense-row p-3 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2 relative" data-row-idx="${rowIdx}">
@@ -1839,8 +1881,23 @@
               </select>
             </div>
           </div>
-          <div>
-            <input type="text" value="${defaultNote.replace(/"/g, '&quot;')}" placeholder="รายละเอียด / ชื่อร้านค้า (เช่น ค่าอาหาร, Shopee, เติมน้ำมัน...)" class="batch-note w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+
+          <!-- Category Topic & Short Item Name -->
+          <div class="grid grid-cols-12 gap-2">
+            <div class="col-span-5">
+              <label class="block text-[10px] font-semibold text-violet-700 mb-0.5">หัวข้อ / หมวดหมู่</label>
+              <input type="text" value="${defaultCategory.replace(/"/g, '&quot;')}" maxlength="20" placeholder="เช่น ท่องเที่ยว, ออนไลน์..." class="batch-category w-full px-2.5 py-2 bg-white border border-violet-200 rounded-xl text-xs font-semibold text-violet-900 focus:outline-none focus:ring-2 focus:ring-violet-500">
+            </div>
+            <div class="col-span-7">
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">ชื่อรายการสั้นๆ (พิมพ์เองได้)</label>
+              <input type="text" value="${defaultNote.replace(/"/g, '&quot;')}" maxlength="40" placeholder="เช่น ตั๋วเครื่องบิน, สั่ง Shopee, ค่าข้าว..." class="batch-note w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+          </div>
+
+          <!-- Quick Topic Pills -->
+          <div class="flex items-center gap-1 flex-wrap pt-0.5">
+            <span class="text-[10px] text-slate-400 mr-0.5">เลือกหัวข้อด่วน:</span>
+            ${quickCatPills}
           </div>
         </div>
       `;
@@ -1861,6 +1918,7 @@
         prefill?.amount || '',
         prefill?.note || '',
         prefill?.personId || firstRowPerson,
+        prefill?.category || '',
         idx === 0,
         Boolean(document.getElementById('editExpenseId').value)
       );
@@ -1990,7 +2048,8 @@
         const txDate = row.querySelector('.batch-date')?.value;
         const amount = parseFloat(row.querySelector('.batch-amount')?.value);
         const personId = row.querySelector('.batch-person')?.value || document.getElementById('selectedPersonId').value;
-        const note = row.querySelector('.batch-note')?.value.trim();
+        const category = row.querySelector('.batch-category')?.value.trim() || '';
+        const note = row.querySelector('.batch-note')?.value.trim() || '';
 
         if (!txDate || isNaN(amount) || amount <= 0) {
           showToast('กรุณาระบุวันที่และจำนวนเงินให้ครบทุกรายการ');
@@ -2003,6 +2062,7 @@
           personId,
           txDate,
           amount,
+          category,
           note: note || (paymentType === 'cash' ? 'โอนเงินสด' : 'รูดบัตรเครดิต'),
           slipImage,
           updatedAt: new Date().toISOString()
@@ -2090,6 +2150,7 @@
       addBatchExpenseRow({
         txDate: tx.txDate,
         amount: tx.amount,
+        category: tx.category || '',
         note: tx.note || '',
         personId: tx.personId
       });
@@ -2156,13 +2217,13 @@
 
     window.seedSampleData = async function() {
       const samples = [
-        { paymentType: 'card', cardId: 'BBL-9116', personId: 'p_mix', txDate: '2026-12-04', amount: 3450, note: 'ดินเนอร์ครอบครัว + ของใช้' },
-        { paymentType: 'card', cardId: 'BBL-9116', personId: 'p_pai', txDate: '2026-12-08', amount: 1890, note: 'ซื้อของออนไลน์ Shopee' },
-        { paymentType: 'card', cardId: 'KBANK-4004', personId: 'p_luzern', txDate: '2026-12-03', amount: 4200, note: 'จองตั๋วเดินทาง' },
-        { paymentType: 'card', cardId: 'KTC-8095', personId: 'p_cherry', txDate: '2026-12-10', amount: 2590, note: 'ช้อปปิ้ง Central' },
-        { paymentType: 'card', cardId: 'UOB-4889', personId: 'p_phukan', txDate: '2026-12-05', amount: 5600, note: 'เติมน้ำมัน + ค่าทางด่วน' },
-        { paymentType: 'cash', cardId: '', personId: 'p_pai', txDate: '2026-12-06', amount: 1500, note: 'โอนเงินสดค่าอาหารส่วนกลาง' },
-        { paymentType: 'cash', cardId: '', personId: 'p_joe', txDate: '2026-12-09', amount: 2200, note: 'โอนค่าที่พักทริปสิ้นปี' },
+        { paymentType: 'card', cardId: 'BBL-9116', personId: 'p_mix', txDate: '2026-12-04', amount: 3450, category: 'อาหาร', note: 'ดินเนอร์ครอบครัว' },
+        { paymentType: 'card', cardId: 'BBL-9116', personId: 'p_pai', txDate: '2026-12-08', amount: 1890, category: 'ออนไลน์', note: 'สั่งของ Shopee' },
+        { paymentType: 'card', cardId: 'KBANK-4004', personId: 'p_luzern', txDate: '2026-12-03', amount: 4200, category: 'ท่องเที่ยว', note: 'จองตั๋วเครื่องบิน' },
+        { paymentType: 'card', cardId: 'KTC-8095', personId: 'p_cherry', txDate: '2026-12-10', amount: 2590, category: 'ช้อปปิ้ง', note: 'เสื้อผ้า Central' },
+        { paymentType: 'card', cardId: 'UOB-4889', personId: 'p_phukan', txDate: '2026-12-05', amount: 5600, category: 'เดินทาง/น้ำมัน', note: 'เติมน้ำมัน + ทางด่วน' },
+        { paymentType: 'cash', cardId: '', personId: 'p_pai', txDate: '2026-12-06', amount: 1500, category: 'อาหาร', note: 'โอนเงินสดค่าอาหารส่วนกลาง' },
+        { paymentType: 'cash', cardId: '', personId: 'p_joe', txDate: '2026-12-09', amount: 2200, category: 'ท่องเที่ยว', note: 'โอนค่าที่พักทริปสิ้นปี' },
       ];
 
       if (db && state.user) {
@@ -2285,6 +2346,10 @@
       state.peopleOrder = currentList;
       persistLocalData();
       renderAll();
+      if (!document.getElementById('peopleModal').classList.contains('hidden')) {
+        renderManagePeopleModal();
+        if (window.lucide) window.lucide.createIcons();
+      }
 
       if (db && state.user) {
         try {
@@ -2481,7 +2546,8 @@
       }
 
       document.getElementById('viewerMetaText').textContent = `วันที่ ${formatShortDate(tx.txDate)} • รอบบิล ${cycle.label}`;
-      document.getElementById('viewerNoteText').textContent = tx.note || (tx.paymentType === 'cash' ? 'โอนเงินสด' : 'รูดบัตรเครดิต');
+      const catPrefix = tx.category ? `[#${tx.category}] ` : '';
+      document.getElementById('viewerNoteText').textContent = catPrefix + (tx.note || (tx.paymentType === 'cash' ? 'โอนเงินสด' : 'รูดบัตรเครดิต'));
       document.getElementById('viewerAmountText').textContent = formatCurrency(tx.amount);
       document.getElementById('viewerSlipImage').src = tx.slipImage;
 
@@ -2496,11 +2562,12 @@
     window.openSlipViewerFromPreview = function() {
       const src = document.getElementById('attachedSlipBase64').value;
       if (!src) return;
-      const personId = document.getElementById('selectedPersonId').value;
+      const firstRow = document.querySelector('#batchExpenseRowsContainer .batch-expense-row');
+      const personId = firstRow?.querySelector('.batch-person')?.value || document.getElementById('selectedPersonId').value;
       const person = getPersonById(personId);
-      const amount = parseFloat(document.getElementById('txAmountInput').value) || 0;
-      const note = document.getElementById('txNoteInput').value || 'ตัวอย่างสลิปที่กำลังบันทึก';
-      const txDate = document.getElementById('txDateInput').value;
+      const amount = parseFloat(firstRow?.querySelector('.batch-amount')?.value) || 0;
+      const note = firstRow?.querySelector('.batch-note')?.value || 'ตัวอย่างสลิปที่กำลังบันทึก';
+      const txDate = firstRow?.querySelector('.batch-date')?.value || '';
 
       document.getElementById('viewerPersonName').textContent = person.name;
       document.getElementById('viewerMetaText').textContent = `วันที่ ${formatShortDate(txDate)} (พรีวิว)`;
@@ -2648,7 +2715,8 @@
         lines.push('\n💳 รายการบัตรเครดิต:');
         cardTxs.sort((a, b) => (a.cardId || '').localeCompare(b.cardId || '')).forEach(t => {
           cardSum += Number(t.amount) || 0;
-          lines.push(`• [${getCardDisplayName(t.cardId)}] ${t.note || 'รูดบัตร'} (${formatShortDate(t.txDate)}): ${formatCurrency(t.amount)}`);
+          const catTag = t.category ? `#${t.category} ` : '';
+          lines.push(`• [${getCardDisplayName(t.cardId)}] ${catTag}${t.note || 'รูดบัตร'} (${formatShortDate(t.txDate)}): ${formatCurrency(t.amount)}`);
         });
       }
 
@@ -2657,7 +2725,8 @@
         lines.push('\n💵 ยอดโอนเงินสด:');
         cashTxs.forEach(t => {
           cashSum += Number(t.amount) || 0;
-          lines.push(`• ${t.note || 'โอนเงินสด'} (${formatShortDate(t.txDate)}): ${formatCurrency(t.amount)}`);
+          const catTag = t.category ? `#${t.category} ` : '';
+          lines.push(`• ${catTag}${t.note || 'โอนเงินสด'} (${formatShortDate(t.txDate)}): ${formatCurrency(t.amount)}`);
         });
       }
 
