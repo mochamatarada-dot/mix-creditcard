@@ -527,6 +527,666 @@
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
         // =========================================================================
+        // 1. MASTER CONFIGURATION (32 CARDS SORTED A-Z + 10 CORE PEOPLE + FIREBASE)
+        // =========================================================================
+        const STORAGE_KEY = "mix_creditcard_state_v3";
+        const CUSTOM_FB_CONFIG_KEY = "mix_creditcard_custom_fb_config";
+        const MAX_PEOPLE = 15;
+
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyAeTDwyTbQdhPGnUYSLdPPQswYOWNIej3c",
+            authDomain: "mix-creditcard.firebaseapp.com",
+            projectId: "mix-creditcard",
+            storageBucket: "mix-creditcard.firebasestorage.app",
+            messagingSenderId: "346663121069",
+            appId: "1:346663121069:web:103cd1b9aca10f0d951624",
+            measurementId: "G-WJHPKMB09W"
+        };
+
+        const DEFAULT_PEOPLE = [
+            "MIX", "PAI", "LUZERN", "P'AESH", "PHUKARN",
+            "CHERRY", "JINNY", "JOE", "PAN", "MP"
+        ];
+
+        const LEGACY_INVALID_PEOPLE = new Set([
+            "ยายน้อย", "ไอซ์", "ปัน", "อาติ๊ด", "บี", "นานา", "ยอด", "ป๋อ", "นะ", "หยก"
+        ]);
+
+        // บัตรเครดิตครบทั้ง 32 ใบ ตรงตามตารางจริงทุกใบ และเรียงตามตัวอักษร A-Z
+        const MASTER_CARDS = [
+            { id: "AEON-1207", bank: "AEON", last4: "1207", name: "WELLNESS", cutoffDay: 10, dueDay: 2 },
+            { id: "AEON-1808", bank: "AEON", last4: "1808", name: "RABBIT", cutoffDay: 10, dueDay: 2 },
+            { id: "AEON-2109", bank: "AEON", last4: "2109", name: "PRIMO", cutoffDay: 10, dueDay: 2 },
+
+            { id: "BBL-1118", bank: "BBL", last4: "1118", name: "TRAVEL", cutoffDay: 10, dueDay: 25 },
+            { id: "BBL-4124", bank: "BBL", last4: "4124", name: "AIRASIA", cutoffDay: 10, dueDay: 25 },
+            { id: "BBL-9116", bank: "BBL", last4: "9116", name: "M VISA", cutoffDay: 10, dueDay: 25 },
+
+            { id: "ICBC-1630", bank: "ICBC", last4: "1630", name: "CHINA", cutoffDay: 30, dueDay: 25 },
+            { id: "ICBC-2971", bank: "ICBC", last4: "2971", name: "HORO2", cutoffDay: 30, dueDay: 25 },
+            { id: "ICBC-2989", bank: "ICBC", last4: "2989", name: "HORO1", cutoffDay: 30, dueDay: 25 },
+
+            { id: "KBANK-3312", bank: "KBANK", last4: "3312", name: "LINE", cutoffDay: 5, dueDay: 20 },
+            { id: "KBANK-4004", bank: "KBANK", last4: "4004", name: "SHOPEE", cutoffDay: 5, dueDay: 20 },
+            { id: "KBANK-5521", bank: "KBANK", last4: "5521", name: "PLUSTINUM", cutoffDay: 5, dueDay: 20 },
+            { id: "KBANK-7174", bank: "KBANK", last4: "7174", name: "PASSION", cutoffDay: 5, dueDay: 20 },
+
+            { id: "KRUNGSRI-1489", bank: "KRUNGSRI", last4: "1489", name: "FIRST", cutoffDay: 8, dueDay: 28 },
+            { id: "KRUNGSRI-2342", bank: "KRUNGSRI", last4: "2342", name: "LADY", cutoffDay: 12, dueDay: 2 },
+            { id: "KRUNGSRI-5388", bank: "KRUNGSRI", last4: "5388", name: "THE 1", cutoffDay: 15, dueDay: 5 },
+            { id: "KRUNGSRI-6129", bank: "KRUNGSRI", last4: "6129", name: "HMPRO", cutoffDay: 12, dueDay: 2 },
+            { id: "KRUNGSRI-6841", bank: "KRUNGSRI", last4: "6841", name: "VISA", cutoffDay: 12, dueDay: 2 },
+            { id: "KRUNGSRI-8017", bank: "KRUNGSRI", last4: "8017", name: "JCB", cutoffDay: 12, dueDay: 2 },
+            { id: "KRUNGSRI-8826", bank: "KRUNGSRI", last4: "8826", name: "NOW", cutoffDay: 12, dueDay: 2 },
+
+            { id: "KTC-1107", bank: "KTC", last4: "1107", name: "JCB", cutoffDay: 18, dueDay: 3 },
+            { id: "KTC-2438", bank: "KTC", last4: "2438", name: "MASTER CARD", cutoffDay: 18, dueDay: 3 },
+            { id: "KTC-8095", bank: "KTC", last4: "8095", name: "VECHTHANI", cutoffDay: 18, dueDay: 3 },
+
+            { id: "TTB-1288", bank: "TTB", last4: "1288", name: "SMART", cutoffDay: 25, dueDay: 17 },
+            { id: "TTB-8334", bank: "TTB", last4: "8334", name: "FAST", cutoffDay: 25, dueDay: 17 },
+            { id: "TTB-9993", bank: "TTB", last4: "9993", name: "ABSOLUTE", cutoffDay: 25, dueDay: 17 },
+
+            { id: "UOB-0679", bank: "UOB", last4: "0679", name: "WORLD", cutoffDay: 15, dueDay: 4 },
+            { id: "UOB-4880", bank: "UOB", last4: "4880", name: "ZENITH", cutoffDay: 15, dueDay: 4 },
+            { id: "UOB-4889", bank: "UOB", last4: "4889", name: "PRIVIMILE", cutoffDay: 15, dueDay: 4 },
+            { id: "UOB-5923", bank: "UOB", last4: "5923", name: "SIMPLE", cutoffDay: 15, dueDay: 4 },
+            { id: "UOB-6474", bank: "UOB", last4: "6474", name: "LAZADA", cutoffDay: 15, dueDay: 4 },
+            { id: "UOB-7589", bank: "UOB", last4: "7589", name: "PREMIER", cutoffDay: 15, dueDay: 4 }
+        ].sort((a, b) => a.id.localeCompare(b.id));
+
+        const BANK_COLORS = {
+            AEON: "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200",
+            BBL: "bg-blue-100 text-blue-800 border-blue-200",
+            ICBC: "bg-rose-100 text-rose-800 border-rose-200",
+            KBANK: "bg-emerald-100 text-emerald-800 border-emerald-200",
+            KRUNGSRI: "bg-amber-100 text-amber-800 border-amber-200",
+            KTC: "bg-red-100 text-red-800 border-red-200",
+            TTB: "bg-sky-100 text-sky-800 border-sky-200",
+            UOB: "bg-indigo-100 text-indigo-800 border-indigo-200"
+        };
+
+        const THAI_MONTHS_FULL = [
+            "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+            "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
+        ];
+        const THAI_MONTHS_SHORT = [
+            "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+            "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+        ];
+
+        // =========================================================================
+        // 2. APPLICATION STATE
+        // =========================================================================
+        let state = {
+            transactions: [],
+            people: [...DEFAULT_PEOPLE],
+            cardAliases: {},
+            paidStatus: {},
+            updatedAt: 0
+        };
+
+        let selectedCycle = getCurrentCycle();
+        let selectedBankFilter = "ALL";
+        let currentTab = 1;
+        let currentTxMode = "card";
+
+        let fbApp = null;
+        let fbDb = null;
+        let fbUnsubscribe = null;
+        let isCloudConnected = false;
+        let lastCloudError = "";
+
+        // =========================================================================
+        // 3. FORMATTERS & HELPERS
+        // =========================================================================
+        function getTodayIso() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        }
+
+        function getCurrentCycle() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        }
+
+        function formatBaht(num) {
+            const n = Number(num) || 0;
+            return "฿" + n.toLocaleString("th-TH", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatThaiCycle(cycleStr) {
+            if (!cycleStr || !/^\d{4}-\d{2}$/.test(cycleStr)) return cycleStr || "-";
+            const [y, m] = cycleStr.split("-").map(Number);
+            const monthName = THAI_MONTHS_FULL[m - 1] || "";
+            return `${monthName} ${y + 543}`;
+        }
+
+        function formatThaiDateShort(isoDate) {
+            if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "-";
+            const [y, m, d] = isoDate.split("-").map(Number);
+            const shortYear = String((y + 543) % 100).padStart(2, "0");
+            return `${d} ${THAI_MONTHS_SHORT[m - 1] || ""} ${shortYear}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function getCardById(cardId) {
+            const norm = normalizeCardId(cardId);
+            return MASTER_CARDS.find(c => c.id === norm) || null;
+        }
+
+        function normalizeCardId(rawId) {
+            if (!rawId) return null;
+            const s = String(rawId).trim().toUpperCase();
+            const exact = MASTER_CARDS.find(c => c.id === s);
+            if (exact) return exact.id;
+            const last4Match = s.match(/(\d{4})/);
+            if (last4Match) {
+                const byLast4 = MASTER_CARDS.find(c => c.last4 === last4Match[1]);
+                if (byLast4) return byLast4.id;
+            }
+            return null;
+        }
+
+        function sanitizePeopleList(rawList) {
+            const result = [];
+            const seen = new Set();
+
+            if (Array.isArray(rawList)) {
+                for (const item of rawList) {
+                    const name = String(item || "").trim();
+                    if (!name || LEGACY_INVALID_PEOPLE.has(name)) continue;
+                    const key = name.toLowerCase();
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        result.push(name);
+                    }
+                }
+            }
+
+            // รับประกันว่า 10 คนหลักอยู่ครบเสมอ
+            for (const core of DEFAULT_PEOPLE) {
+                const key = core.toLowerCase();
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    result.push(core);
+                }
+            }
+
+            return result.slice(0, MAX_PEOPLE);
+        }
+
+        function calculateBillingCycle(dateIso, type, cardId) {
+            if (!dateIso || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return getCurrentCycle();
+            const [y, m, d] = dateIso.split("-").map(Number);
+
+            if (type === "cash") {
+                return `${y}-${String(m).padStart(2, "0")}`;
+            }
+
+            const card = getCardById(cardId);
+            if (!card) return `${y}-${String(m).padStart(2, "0")}`;
+
+            // หากซื้อหลังวันสรุปยอด ปัดไปรอบบิลเดือนถัดไปทันที
+            if (d > card.cutoffDay) {
+                const next = new Date(y, m, 1);
+                return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+            }
+            return `${y}-${String(m).padStart(2, "0")}`;
+        }
+
+        function getTransactionsForSelectedCycle() {
+            return state.transactions.filter(t => t.cycle === selectedCycle);
+        }
+
+        // =========================================================================
+        // 4. STATE PERSISTENCE (LOCALSTORAGE + FIREBASE LIVE SYNC)
+        // =========================================================================
+        function applyIncomingState(incoming, forceReplace = false) {
+            if (!incoming || typeof incoming !== "object") return;
+            if (!forceReplace && incoming.updatedAt && state.updatedAt && incoming.updatedAt < state.updatedAt) {
+                return;
+            }
+
+            const rawTxs = Array.isArray(incoming.transactions) ? incoming.transactions : [];
+            const cleanedTxs = rawTxs.map(t => {
+                const type = t.type === "cash" ? "cash" : "card";
+                const cardId = type === "card" ? (normalizeCardId(t.cardId) || MASTER_CARDS[0].id) : null;
+                const date = t.date || getTodayIso();
+                const cycle = t.cycle || calculateBillingCycle(date, type, cardId);
+                return {
+                    id: t.id || `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    type,
+                    cardId,
+                    person: String(t.person || DEFAULT_PEOPLE[0]).trim(),
+                    date,
+                    cycle,
+                    amount: Math.round((Number(t.amount) || 0) * 100) / 100,
+                    note: String(t.note || ""),
+                    createdAt: t.createdAt || Date.now()
+                };
+            }).filter(t => t.amount > 0);
+
+            state = {
+                transactions: cleanedTxs,
+                people: sanitizePeopleList(incoming.people),
+                cardAliases: (incoming.cardAliases && typeof incoming.cardAliases === "object") ? { ...incoming.cardAliases } : {},
+                paidStatus: (incoming.paidStatus && typeof incoming.paidStatus === "object") ? { ...incoming.paidStatus } : {},
+                updatedAt: incoming.updatedAt || Date.now()
+            };
+
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn("localStorage save warning:", e);
+            }
+        }
+
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    applyIncomingState(JSON.parse(raw), true);
+                } else {
+                    state.people = [...DEFAULT_PEOPLE];
+                }
+            } catch (e) {
+                console.warn("localStorage load warning:", e);
+                state.people = [...DEFAULT_PEOPLE];
+            }
+        }
+
+        async function persistState() {
+            state.updatedAt = Date.now();
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn("localStorage write error:", e);
+            }
+
+            if (fbDb && isCloudConnected) {
+                try {
+                    const docRef = doc(fbDb, "mix_creditcard", "workspace_state");
+                    await setDoc(docRef, state, { merge: false });
+                } catch (err) {
+                    console.error("Cloud write failed:", err);
+                    lastCloudError = err.message || String(err);
+                    updateSyncBadge("local", "Local Mode");
+                }
+            }
+        }
+
+        function getActiveFirebaseConfig() {
+            try {
+                const saved = localStorage.getItem(CUSTOM_FB_CONFIG_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+                }
+            } catch (_) {}
+            return DEFAULT_FIREBASE_CONFIG;
+        }
+
+        function updateSyncBadge(mode, label) {
+            const badge = document.getElementById("syncStatusBadge");
+            const dot = document.getElementById("syncStatusDot");
+            const text = document.getElementById("syncStatusText");
+            if (!badge || !dot || !text) return;
+
+            text.textContent = label;
+            if (mode === "live") {
+                badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+            } else if (mode === "connecting") {
+                badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200";
+                dot.className = "w-2 h-2 rounded-full bg-amber-500";
+            } else {
+                badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200";
+                dot.className = "w-2 h-2 rounded-full bg-slate-400";
+            }
+        }
+
+        async function initFirebaseLiveSync() {
+            updateSyncBadge("connecting", "กำลังเชื่อมต่อ...");
+            isCloudConnected = false;
+            lastCloudError = "";
+
+            if (fbUnsubscribe) {
+                try { fbUnsubscribe(); } catch (_) {}
+                fbUnsubscribe = null;
+            }
+            if (fbApp) {
+                try { await deleteApp(fbApp); } catch (_) {}
+                fbApp = null;
+                fbDb = null;
+            }
+
+            try {
+                const cfg = getActiveFirebaseConfig();
+                fbApp = initializeApp(cfg, `mix_app_${Date.now()}`);
+                fbDb = getFirestore(fbApp);
+
+                try {
+                    const auth = getAuth(fbApp);
+                    await signInAnonymously(auth);
+                } catch (authErr) {
+                    // ดำเนินการต่อได้กรณี Firestore Rules เปิดสาธารณะโดยไม่บังคับ Auth
+                    console.warn("Anonymous auth skipped/info:", authErr?.code || authErr);
+                }
+
+                const docRef = doc(fbDb, "mix_creditcard", "workspace_state");
+                fbUnsubscribe = onSnapshot(docRef, (snap) => {
+                    isCloudConnected = true;
+                    lastCloudError = "";
+                    updateSyncBadge("live", "Live Sync");
+
+                    if (snap.exists()) {
+                        const cloudData = snap.data();
+                        if ((cloudData.updatedAt || 0) > (state.updatedAt || 0)) {
+                            applyIncomingState(cloudData, true);
+                            renderAll();
+                        }
+                    } else if (state.transactions.length > 0 || state.updatedAt > 0) {
+                        setDoc(docRef, state).catch(() => {});
+                    }
+                }, (err) => {
+                    console.warn("Firestore snapshot error:", err);
+                    isCloudConnected = false;
+                    lastCloudError = err.message || "ไม่สามารถเชื่อมต่อ Firestore ได้";
+                    updateSyncBadge("local", "Local Mode");
+                });
+            } catch (err) {
+                console.warn("Firebase init error:", err);
+                isCloudConnected = false;
+                lastCloudError = err.message || "Firebase Init Error";
+                updateSyncBadge("local", "Local Mode");
+            }
+        }
+
+        // =========================================================================
+        // 5. RENDERERS (KPI, CYCLE DROPDOWN, PAGE 1: 32 CARDS, PAGE 2: PEOPLE)
+        // =========================================================================
+        function renderCycleDropdown() {
+            const select = document.getElementById("cycleMonthSelect");
+            if (!select) return;
+
+            const cyclesSet = new Set([selectedCycle, getCurrentCycle()]);
+            const [curY, curM] = selectedCycle.split("-").map(Number);
+            for (let offset = -6; offset <= 6; offset++) {
+                const d = new Date(curY, curM - 1 + offset, 1);
+                cyclesSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+            }
+            for (const tx of state.transactions) {
+                if (tx.cycle) cyclesSet.add(tx.cycle);
+            }
+
+            const sorted = Array.from(cyclesSet).sort();
+            select.innerHTML = sorted.map(c =>
+                `<option value="${c}" ${c === selectedCycle ? "selected" : ""}>รอบบิล ${formatThaiCycle(c)}</option>`
+            ).join("");
+        }
+
+        function renderKpis() {
+            const cycleTxs = getTransactionsForSelectedCycle();
+            const cardTxs = cycleTxs.filter(t => t.type === "card");
+            const cashTxs = cycleTxs.filter(t => t.type === "cash");
+
+            const cardTotal = cardTxs.reduce((s, t) => s + t.amount, 0);
+            const cashTotal = cashTxs.reduce((s, t) => s + t.amount, 0);
+            const grandTotal = cardTotal + cashTotal;
+
+            document.getElementById("kpiCardTotal").textContent = formatBaht(cardTotal);
+            document.getElementById("kpiCardCount").textContent = `${cardTxs.length} รายการในรอบบิลนี้`;
+            document.getElementById("kpiCashTotal").textContent = formatBaht(cashTotal);
+            document.getElementById("kpiCashCount").textContent = `${cashTxs.length} รายการในรอบบิลนี้`;
+            document.getElementById("kpiGrandTotal").textContent = formatBaht(grandTotal);
+            document.getElementById("kpiTotalCount").textContent = `รวมทั้งหมด ${cycleTxs.length} รายการ`;
+        }
+
+        function renderBankFilterPills() {
+            const container = document.getElementById("bankFilterPills");
+            if (!container) return;
+
+            const banks = ["ALL", ...Array.from(new Set(MASTER_CARDS.map(c => c.bank))).sort()];
+            container.innerHTML = banks.map(bank => {
+                const isActive = selectedBankFilter === bank;
+                const label = bank === "ALL" ? "ทั้งหมด (32 ใบ)" : bank;
+                const cls = isActive
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
+                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100";
+                return `<button type="button" onclick="selectBankFilter('${bank}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${cls}">${label}</button>`;
+            }).join("");
+        }
+
+        function renderPage1() {
+            renderBankFilterPills();
+            const grid = document.getElementById("cardsGrid");
+            if (!grid) return;
+
+            const query = (document.getElementById("cardSearchInput")?.value || "").trim().toLowerCase();
+            const onlyActive = Boolean(document.getElementById("onlyActiveCardsToggle")?.checked);
+            const cycleCardTxs = getTransactionsForSelectedCycle().filter(t => t.type === "card");
+
+            const txByCard = {};
+            for (const tx of cycleCardTxs) {
+                const cid = normalizeCardId(tx.cardId);
+                if (!cid) continue;
+                if (!txByCard[cid]) txByCard[cid] = [];
+                txByCard[cid].push(tx);
+            }
+
+            const filteredCards = MASTER_CARDS.filter(card => {
+                if (selectedBankFilter !== "ALL" && card.bank !== selectedBankFilter) return false;
+                const items = txByCard[card.id] || [];
+                if (onlyActive && items.length === 0) return false;
+
+                if (query) {
+                    const alias = (state.cardAliases[card.id] || "").toLowerCase();
+                    const cardHaystack = `${card.id} ${card.bank} ${card.last4} ${card.name} ${alias}`.toLowerCase();
+                    const itemMatch = items.some(t =>
+                        (t.person || "").toLowerCase().includes(query) ||
+                        (t.note || "").toLowerCase().includes(query)
+                    );
+                    if (!cardHaystack.includes(query) && !itemMatch) return false;
+                }
+                return true;
+            });
+
+            if (filteredCards.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-2">
+                        <div class="text-sm font-bold text-slate-700">ไม่พบบัตรเครดิตที่ตรงกับเงื่อนไข</div>
+                        <div class="text-xs text-slate-400">ลองเปลี่ยนคำค้นหา หรือยกเลิกตัวกรอง "แสดงเฉพาะบัตรที่มียอด"</div>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filteredCards.map(card => {
+                const items = (txByCard[card.id] || []).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+                const total = items.reduce((s, t) => s + t.amount, 0);
+                const alias = state.cardAliases[card.id] || "";
+                const bankBadgeClass = BANK_COLORS[card.bank] || "bg-slate-100 text-slate-700 border-slate-200";
+                const hasAmount = total > 0;
+
+                const itemsHtml = items.length === 0
+                    ? `<div class="py-4 text-center text-xs text-slate-400">ยังไม่มีรายการในรอบบิลนี้</div>`
+                    : `<div class="divide-y divide-slate-100">
+                        ${items.map(t => `
+                            <div class="py-2.5 flex items-start justify-between gap-2.5 group">
+                                <div class="min-w-0 flex-1 space-y-0.5">
+                                    <div class="flex items-center flex-wrap gap-1.5">
+                                        <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">${escapeHtml(t.person)}</span>
+                                        <span class="text-[11px] text-slate-400">${formatThaiDateShort(t.date)}</span>
+                                    </div>
+                                    ${t.note ? `<div class="text-xs text-slate-700 note-wrap leading-relaxed pt-0.5">${escapeHtml(t.note)}</div>` : ""}
+                                </div>
+                                <div class="text-right shrink-0 space-y-1">
+                                    <div class="text-xs sm:text-sm font-extrabold text-slate-900">${formatBaht(t.amount)}</div>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <button type="button" onclick="editTransaction('${t.id}')" class="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 text-[10px] font-semibold cursor-pointer">แก้</button>
+                                        <button type="button" onclick="confirmDeleteTransaction('${t.id}')" class="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 text-[10px] font-semibold cursor-pointer">ลบ</button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join("")}
+                    </div>`;
+
+                return `
+                    <article class="bg-white rounded-3xl border ${hasAmount ? "border-indigo-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between gap-3">
+                        <div class="space-y-3">
+                            <!-- Card Header -->
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex items-center flex-wrap gap-1.5">
+                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${bankBadgeClass}">${card.bank}</span>
+                                        <span class="text-sm font-extrabold text-slate-900">${card.id}</span>
+                                    </div>
+                                    <div class="text-xs font-semibold text-slate-600">${card.name}${alias ? ` <span class="text-indigo-600 font-bold">• ${escapeHtml(alias)}</span>` : ""}</div>
+                                    <div class="text-[11px] text-slate-400">สรุปยอดวันที่ ${card.cutoffDay} • วันจ่ายวันที่ ${card.dueDay}</div>
+                                </div>
+                                <button type="button" onclick="openAliasModal('${card.id}')" class="p-1.5 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 border border-slate-200/70 transition shrink-0 cursor-pointer" title="ตั้งชื่อเล่นบัตร">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                </button>
+                            </div>
+
+                            <!-- Card Subtotal Banner -->
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl ${hasAmount ? "bg-indigo-50/80 border border-indigo-100" : "bg-slate-50 border border-slate-100"}">
+                                <span class="text-xs font-semibold ${hasAmount ? "text-indigo-700" : "text-slate-500"}">ยอดรวม (${items.length} รายการ)</span>
+                                <span class="text-base font-extrabold ${hasAmount ? "text-indigo-700" : "text-slate-400"}">${formatBaht(total)}</span>
+                            </div>
+
+                            <!-- All Transactions (No Height Limit / Full Multi-line) -->
+                            <div>${itemsHtml}</div>
+                        </div>
+
+                        <!-- Quick Add on This Card -->
+                        <div class="pt-2 border-t border-slate-100">
+                            <button type="button" onclick="openAddTransactionModal('card', '${card.id}')" class="w-full py-2 rounded-xl bg-slate-50 hover:bg-indigo-600 text-slate-700 hover:text-white text-xs font-bold border border-slate-200 hover:border-indigo-600 transition cursor-pointer">
+                                + เพิ่มรายการบัตรนี้
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function renderPage2() {
+            const grid = document.getElementById("peopleGrid");
+            if (!grid) return;
+
+            const people = sanitizePeopleList(state.people);
+            state.people = people;
+            const cycleTxs = getTransactionsForSelectedCycle();
+
+            // รวมชื่อคนที่อาจมีรายการค้างอยู่ในรอบบิลนี้ด้วย
+            const displayPeople = [...people];
+            for (const t of cycleTxs) {
+                if (t.person && !displayPeople.includes(t.person)) {
+                    displayPeople.push(t.person);
+                }
+            }
+
+            grid.innerHTML = displayPeople.map((person, index) => {
+                const items = cycleTxs
+                    .filter(t => t.person === person)
+                    .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+                const cardSum = items.filter(t => t.type === "card").reduce((s, t) => s + t.amount, 0);
+                const cashSum = items.filter(t => t.type === "cash").reduce((s, t) => s + t.amount, 0);
+                const total = cardSum + cashSum;
+
+                const paidKey = `${selectedCycle}__${person}`;
+                const isPaid = Boolean(state.paidStatus[paidKey]);
+                const safePersonArg = escapeHtml(person).replace(/'/g, "\\'");
+
+                const itemsHtml = items.length === 0
+                    ? `<div class="py-5 text-center text-xs text-slate-400">ยังไม่มีรายการในรอบบิลนี้</div>`
+                    : `<div class="divide-y divide-slate-100">
+                        ${items.map(t => {
+                            const card = t.type === "card" ? getCardById(t.cardId) : null;
+                            const srcBadge = t.type === "cash"
+                                ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">เงินสด</span>`
+                                : `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">${card ? `${card.id} ${card.name}` : escapeHtml(t.cardId || "บัตร")}</span>`;
+                            return `
+                                <div class="py-2.5 flex items-start justify-between gap-2.5">
+                                    <div class="min-w-0 flex-1 space-y-1">
+                                        <div class="flex items-center flex-wrap gap-1.5">
+                                            ${srcBadge}
+                                            <span class="text-[11px] text-slate-400">${formatThaiDateShort(t.date)}</span>
+                                        </div>
+                                        ${t.note ? `<div class="text-xs text-slate-700 note-wrap leading-relaxed">${escapeHtml(t.note)}</div>` : ""}
+                                    </div>
+                                    <div class="text-right shrink-0 space-y-1">
+                                        <div class="text-xs sm:text-sm font-extrabold text-slate-900">${formatBaht(t.amount)}</div>
+                                        <div class="flex items-center justify-end gap-1">
+                                            <button type="button" onclick="editTransaction('${t.id}')" class="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 text-[10px] font-semibold cursor-pointer">แก้</button>
+                                            <button type="button" onclick="confirmDeleteTransaction('${t.id}')" class="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 text-[10px] font-semibold cursor-pointer">ลบ</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join("")}
+                    </div>`;
+
+                return `
+                    <article class="bg-white rounded-3xl border ${isPaid ? "border-emerald-300 bg-emerald-50/20" : total > 0 ? "border-violet-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between gap-3">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-8 h-8 rounded-2xl bg-violet-100 text-violet-700 text-xs font-extrabold flex items-center justify-center shrink-0">${index + 1}</span>
+                                    <div class="min-w-0">
+                                        <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(person)}</h3>
+                                        <div class="text-[11px] text-slate-500">บัตร ${formatBaht(cardSum)} • เงินสด ${formatBaht(cashSum)}</div>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 ${isPaid ? "bg-emerald-100 text-emerald-700" : total > 0 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}">
+                                    ${isPaid ? "จ่ายแล้ว ✓" : total > 0 ? "รอชำระ" : "ไม่มียอด"}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl ${total > 0 ? "bg-slate-900 text-white" : "bg-slate-50 text-slate-500"}">
+                                <span class="text-xs font-semibold">ยอดรวมสุทธิ (${items.length} รายการ)</span>
+                                <span class="text-base font-extrabold">${formatBaht(total)}</span>
+                            </div>
+
+                            <div>${itemsHtml}</div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
+                            <button type="button" onclick="copyPersonSummaryForLine('${safePersonArg}')" class="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold transition cursor-pointer">
+                                คัดลอกส่ง LINE
+                            </button>
+                            <button type="button" onclick="togglePersonPaid('${safePersonArg}')" class="py-2 px-3 rounded-xl ${isPaid ? "bg-slate-100 hover:bg-slate-200 text-slate-700" : "bg-indigo-600 hover:bg-indigo-700 text-white"} text-xs font-bold transition cursor-pointer">
+                                ${isPaid ? "ยกเลิกจ่ายแล้ว" : "ยืนยันจ่ายแล้ว"}
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function renderAll() {
+            renderCycleDropdown();
+            renderKpis();
+            renderPage1();
+            renderPage2();
+        }
+
+        // =========================================================================
         // 7. TESSERACT.JS V5 SLIP OCR (3-PART PIPELINE — IMPROVED THAI READABILITY)
         // =========================================================================
         function triggerSlipPicker() {
