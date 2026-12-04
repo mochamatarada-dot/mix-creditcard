@@ -579,7 +579,25 @@
     let isRemoteUpdating = false;
     let cloudDocRef = null;
     let liveListenerAttached = false;
-    // ผูกปุ่มนำเข้าไฟล์สำรอง (.json) ที่หายไปให้ใช้งานได้จริง
+    let iconRefreshTimer = null;
+
+    function scheduleIconsRefresh() {
+      if (iconRefreshTimer) {
+        clearTimeout(iconRefreshTimer);
+      }
+      iconRefreshTimer = setTimeout(() => {
+        iconRefreshTimer = null;
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          try {
+            window.lucide.createIcons();
+          } catch (err) {
+            console.warn('Lucide icon refresh skipped:', err);
+          }
+        }
+      }, 60);
+    }
+
+    // ผูกปุ่มนำเข้าไฟล์สำรอง (.json) ให้ใช้งานได้จริง
     window.triggerImportBackupFile = function () {
       const input = document.getElementById('importBackupFileInput');
       if (input) {
@@ -602,53 +620,6 @@
               ? parsed.transactions
               : [];
 
-            if (!Array.isArray(parsed) && typeof parsed === 'object') {
-              // กรณีเป็นไฟล์ที่ดึงจาก localStorage keys โดยตรง
-              const mergedIds = new Set(state.transactions.map((t) => String(t.id)));
-              let addedCount = 0;
-
-              for (const [k, v] of Object.entries(parsed)) {
-                try {
-                  const inner = typeof v === 'string' ? JSON.parse(v) : v;
-                  const list = Array.isArray(inner)
-                    ? inner
-                    : Array.isArray(inner?.transactions)
-                    ? inner.transactions
-                    : [];
-                  for (const item of list) {
-                    if (item && item.amount !== undefined && !mergedIds.has(String(item.id || ''))) {
-                      state.transactions.push({
-                        ...item,
-                        id: item.id || 'tx_imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-                        createdAt: item.createdAt || Date.now()
-                      });
-                      mergedIds.add(String(item.id || ''));
-                      addedCount++;
-                    }
-                  }
-                } catch (_) {
-                  // skip non-json entry
-                }
-              }
-
-              if (parsed.customPeople && Array.isArray(parsed.customPeople)) {
-                state.customPeople = Array.from(new Set([...state.customPeople, ...parsed.customPeople]));
-              }
-              if (parsed.peopleOrder && Array.isArray(parsed.peopleOrder)) {
-                state.peopleOrder = parsed.peopleOrder;
-              }
-              if (parsed.cardAliases && typeof parsed.cardAliases === 'object') {
-                state.cardAliases = { ...state.cardAliases, ...parsed.cardAliases };
-              }
-
-              saveLocalData();
-              populateYearAndMonthDropdowns();
-              renderAll();
-              await pushStateToCloud(false);
-              showToast(`นำเข้าข้อมูลสำเร็จ (เพิ่ม/กู้คืน ${addedCount} รายการ · รวม ${state.transactions.length} รายการ) ✓`);
-              return;
-            }
-
             if (importedTx.length === 0) {
               showToast('ไม่พบรายการในไฟล์สำรองที่เลือก');
               return;
@@ -669,7 +640,7 @@
               state.peopleOrder = parsed.peopleOrder;
             }
             if (parsed.cardPaidMap && typeof parsed.cardPaidMap === 'object') {
-              state.cardPaidMap = { ...parsed.cardPaidMap, ...parsed.cardPaidMap };
+              state.cardPaidMap = { ...state.cardPaidMap, ...parsed.cardPaidMap };
             }
             if (parsed.personPaidMap && typeof parsed.personPaidMap === 'object') {
               state.personPaidMap = { ...state.personPaidMap, ...parsed.personPaidMap };
@@ -692,60 +663,9 @@
       reader.readAsText(file);
     };
 
-    // กวาดข้อมูลจากทุกคีย์ใน localStorage และ sessionStorage ในเบราว์เซอร์ปัจจุบัน
-    window.scanAndRecoverAllBrowserData = async function () {
-      const beforeCount = state.transactions.length;
-      const idSet = new Set(state.transactions.map((t) => String(t.id)));
-      let recovered = 0;
-
-      const stores = [window.localStorage, window.sessionStorage];
-      for (const store of stores) {
-        if (!store) continue;
-        for (let i = 0; i < store.length; i++) {
-          const key = store.key(i);
-          if (!key) continue;
-          try {
-            const raw = store.getItem(key);
-            if (!raw || raw.length < 2) continue;
-            const parsed = JSON.parse(raw);
-            const candidates = Array.isArray(parsed)
-              ? parsed
-              : parsed && typeof parsed === 'object'
-              ? Array.isArray(parsed.transactions)
-                ? parsed.transactions
-                : Object.values(parsed)
-              : [];
-
-            for (const item of candidates) {
-              if (item && typeof item === 'object' && item.amount !== undefined && (item.cardId || item.paymentMethod || item.date)) {
-                const id = String(item.id || ('rec_' + key + '_' + Math.random().toString(36).slice(2, 7)));
-                if (!idSet.has(id)) {
-                  state.transactions.push({
-                    ...item,
-                    id,
-                    amount: Number(item.amount) || 0,
-                    createdAt: item.createdAt || Date.now()
-                  });
-                  idSet.add(id);
-                  recovered++;
-                }
-              }
-            }
-          } catch (_) {
-            // ignore non-JSON values
-          }
-        }
-      }
-
-      if (recovered > 0) {
-        state.transactions.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        saveLocalData();
-        renderAll();
-        await pushStateToCloud(false);
-        showToast(`กู้คืนข้อมูลจากเครื่องเพิ่มได้ ${recovered} รายการ (รวม ${state.transactions.length} รายการ) ✓`);
-      } else {
-        showToast(`สแกนครบทุกคีย์แล้ว ปัจจุบันมี ${beforeCount} รายการในระบบ (หากเพิ่งวางโค้ดใหม่ แนะนำกด "แสดงทุกรอบบิล" เพื่อดูรายการทุกเดือน)`);
-      }
+    // ลบฟังก์ชันสแกนข้อมูลแบบไม่สมบูรณ์ออกตามที่ต้องการ
+    window.scanAndRecoverAllBrowserData = function () {
+      showToast('ปิดโหมดสแกนอัตโนมัติแล้ว ใช้ปุ่ม "สำรองข้อมูล / นำเข้า" ได้โดยตรง');
     };
 
     // =========================================================================
@@ -1327,7 +1247,6 @@
             ไม่พบบัตรเครดิตหรือรายการที่ตรงกับเงื่อนไขการค้นหา
           </div>
         `;
-        lucide.createIcons();
         return;
       }
 
@@ -1371,12 +1290,8 @@
                               </div>
                               <div class="flex items-center gap-1.5 shrink-0">
                                 <span class="text-sm font-extrabold text-slate-900 mr-1">${formatMoney(tx.amount)}</span>
-                                <button type="button" onclick="editTransaction('${tx.id}')" title="แก้ไข" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-white transition">
-                                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                </button>
-                                <button type="button" onclick="deleteTransaction('${tx.id}')" title="ลบ" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-white transition">
-                                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
+                                <button type="button" onclick="editTransaction('${tx.id}')" title="แก้ไข" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-600 hover:bg-white transition">แก้ไข</button>
+                                <button type="button" onclick="deleteTransaction('${tx.id}')" title="ลบ" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-rose-600 hover:bg-white transition">ลบ</button>
                               </div>
                             </div>
                           `;
@@ -1440,7 +1355,7 @@
         })
         .join('');
 
-      lucide.createIcons();
+      scheduleIconsRefresh();
     }
 
     function renderPage2() {
@@ -1549,37 +1464,19 @@
                     </div>
                     <div class="flex items-center gap-2">
                       <span class="text-sm font-extrabold text-emerald-800">${formatMoney(tx.amount)}</span>
-                      <button type="button" onclick="editTransaction('${tx.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600">
-                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                      </button>
-                      <button type="button" onclick="deleteTransaction('${tx.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600">
-                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                      </button>
+                      <button type="button" onclick="editTransaction('${tx.id}')" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-600">แก้ไข</button>
+                      <button type="button" onclick="deleteTransaction('${tx.id}')" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-rose-600">ลบ</button>
                     </div>
                   </div>
                 `)
                 .join('');
       }
 
-      lucide.createIcons();
+      scheduleIconsRefresh();
     }
 
     function escapeJsArg(str) {
       return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    }
-
-    let lucideRenderTimer = null;
-    function scheduleIconsRefresh() {
-      if (lucideRenderTimer) clearTimeout(lucideRenderTimer);
-      lucideRenderTimer = setTimeout(() => {
-        try {
-          if (window.lucide && typeof window.lucide.createIcons === 'function') {
-            window.lucide.createIcons();
-          }
-        } catch (_) {
-          // ignore icon refresh errors
-        }
-      }, 60);
     }
 
     function renderAll() {
@@ -1590,7 +1487,6 @@
       } else {
         renderPage2();
       }
-      scheduleIconsRefresh();
     }
 
     // =========================================================================
@@ -2039,7 +1935,9 @@
     loadLocalData();
     populateYearAndMonthDropdowns();
     renderAll();
-    lucide.createIcons();
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
     initFirebaseSync();
   </script>
 </body>
