@@ -566,8 +566,15 @@
         .map(p => String(p || '').trim())
         .filter(p => p && !OLD_WRONG_THAI_NAMES.includes(p));
       if (cleaned.length === 0) return [...DEFAULT_PEOPLE];
-      // ตรวจสอบให้มีชื่อหลักครบถ้วนหากยังไม่ได้ลบออก
-      return cleaned.slice(0, MAX_PEOPLE_LIMIT);
+
+      // เติมรายชื่อหลักทั้ง 10 คนที่ขาดหายไปให้ครบเสมอ โดยรักษาลำดับเดิมที่มีอยู่
+      const result = [...cleaned];
+      for (const defPerson of DEFAULT_PEOPLE) {
+        if (!result.includes(defPerson)) {
+          result.push(defPerson);
+        }
+      }
+      return result.slice(0, MAX_PEOPLE_LIMIT);
     }
 
     function loadLocalData() {
