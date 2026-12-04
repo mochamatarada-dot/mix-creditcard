@@ -724,6 +724,7 @@
     const STORAGE_CARD_PAID_KEY = 'mix_creditcard_card_paid_v1';
     const STORAGE_PERSON_PAID_KEY = 'mix_creditcard_person_paid_v1';
     const STORAGE_PEOPLE_ORDER_KEY = 'mix_creditcard_people_order_v1';
+    const STORAGE_CARD_ALIASES_KEY = 'mix_creditcard_card_aliases_v1';
 
     let state = {
       activePage: 'cards',        // 'cards' | 'people'
@@ -738,6 +739,7 @@
       cardPaidMap: {},            // { "2026-12_BBL-9116": { paid: true, paidAt: "..." } }
       personPaidMap: {},          // { "2026-12_p_pai": { paid: true, paidAt: "..." } }
       peopleOrder: [],            // Array of person IDs in preferred display order
+      cardAliases: {},            // { "BBL-9116": "ชื่อต่อท้ายบัตร" }
       selectedNewIconIdx: 0,
       user: null,
       isCloudConnected: false
@@ -761,6 +763,8 @@
         if (savedPersonPaid) state.personPaidMap = JSON.parse(savedPersonPaid);
         const savedOrder = localStorage.getItem(STORAGE_PEOPLE_ORDER_KEY);
         if (savedOrder) state.peopleOrder = JSON.parse(savedOrder);
+        const savedAliases = localStorage.getItem(STORAGE_CARD_ALIASES_KEY);
+        if (savedAliases) state.cardAliases = JSON.parse(savedAliases);
       } catch (e) {
         console.warn('Local storage read error:', e);
       }
@@ -773,6 +777,7 @@
         localStorage.setItem(STORAGE_CARD_PAID_KEY, JSON.stringify(state.cardPaidMap));
         localStorage.setItem(STORAGE_PERSON_PAID_KEY, JSON.stringify(state.personPaidMap));
         localStorage.setItem(STORAGE_PEOPLE_ORDER_KEY, JSON.stringify(state.peopleOrder));
+        localStorage.setItem(STORAGE_CARD_ALIASES_KEY, JSON.stringify(state.cardAliases));
       } catch (e) {
         console.warn('Local storage write error:', e);
       }
@@ -806,8 +811,59 @@
     }
 
     // =========================================================================
-    // 4. BILLING CYCLE CALCULATION ENGINE (กลไกวันตัดรอบบิลรายเดือน)
+    // 4. BILLING CYCLE CALCULATION ENGINE (กลไกวันตัดรอบบิลรายเดือน + ช่วงวันที่ชัดเจน)
     // =========================================================================
+    function formatThaiDayMonth(day, month1to12) {
+      return `${day} ${MONTH_NAMES_TH[month1to12 - 1]}`;
+    }
+
+    function getCardPeriodSchedule(card, billingYear, billingMonth) {
+      if (!card) return { periodLabel: '', dueLabel: '', fullText: '', isNextMonthPay: false };
+      if (billingMonth === 'ALL') {
+        return {
+          periodLabel: `สรุปยอดทุกวันที่ ${card.closingDay}`,
+          dueLabel: `จ่ายทุกวันที่ ${card.dueDay}${card.dueDay < card.closingDay ? ' (เดือนถัดไป)' : ''}`,
+          fullText: `สรุปยอดวันที่ ${card.closingDay} • จ่ายวันที่ ${card.dueDay}${card.dueDay < card.closingDay ? ' (เดือนหน้า)' : ''}`,
+          isNextMonthPay: card.dueDay < card.closingDay
+        };
+      }
+
+      // Previous month for start of usage window
+      let prevMonth = billingMonth - 1;
+      let prevYear = billingYear;
+      if (prevMonth < 1) {
+        prevMonth = 12;
+        prevYear -= 1;
+      }
+      const daysInPrevMonth = new Date(prevYear, prevMonth, 0).getDate();
+      const startDay = card.closingDay >= daysInPrevMonth ? 1 : card.closingDay + 1;
+      const startMonth = card.closingDay >= daysInPrevMonth ? billingMonth : prevMonth;
+
+      const daysInBillingMonth = new Date(billingYear, billingMonth, 0).getDate();
+      const actualClosingDay = Math.min(card.closingDay, daysInBillingMonth);
+
+      // Due date: if dueDay < closingDay, payment falls in the following month
+      let dueMonth = billingMonth;
+      let dueYear = billingYear;
+      const isNextMonthPay = card.dueDay < card.closingDay;
+      if (isNextMonthPay) {
+        dueMonth += 1;
+        if (dueMonth > 12) {
+          dueMonth = 1;
+          dueYear += 1;
+        }
+      }
+
+      const periodLabel = `รอบใช้: ${formatThaiDayMonth(startDay, startMonth)} - ${formatThaiDayMonth(actualClosingDay, billingMonth)}`;
+      const dueLabel = `จ่าย: ${formatThaiDayMonth(card.dueDay, dueMonth)}${isNextMonthPay ? ' (เดือนหน้า)' : ''}`;
+      return {
+        periodLabel,
+        dueLabel,
+        fullText: `${periodLabel} | ${dueLabel}`,
+        isNextMonthPay
+      };
+    }
+
     function calculateBillingCycle(txDateStr, paymentType, cardId) {
       if (!txDateStr) return { billingYear: 2026, billingMonth: 12, label: 'Dec/2026', dueText: '' };
       const [yStr, mStr, dStr] = txDateStr.split('-');
@@ -846,24 +902,13 @@
         }
       }
 
-      // Compute approximate payment due month
-      let dueMonth = bMonth;
-      let dueYear = bYear;
-      if (card.dueDay < card.closingDay) {
-        dueMonth += 1;
-        if (dueMonth > 12) {
-          dueMonth = 1;
-          dueYear += 1;
-        }
-      }
-
-      const dueDateFormatted = `${card.dueDay} ${MONTH_NAMES_SHORT[dueMonth - 1]}/${dueYear}`;
+      const sched = getCardPeriodSchedule(card, bYear, bMonth);
       return {
         billingYear: bYear,
         billingMonth: bMonth,
         label: `${MONTH_NAMES_SHORT[bMonth - 1]}/${bYear}`,
         isRolledOver,
-        dueText: `สรุปยอดวันที่ ${card.closingDay} • กำหนดจ่าย ${dueDateFormatted}`
+        dueText: sched.fullText
       };
     }
 
@@ -1013,11 +1058,31 @@
       }, (error) => {
         console.error('People order snapshot error:', error);
       });
+
+      // Real-time Card Suffix Names / Aliases
+      const aliasesDoc = doc(db, 'artifacts', appId, 'public', 'data', 'mix_app_meta', 'card_aliases');
+      onSnapshot(aliasesDoc, (docSnap) => {
+        if (docSnap.exists() && docSnap.data().aliases) {
+          state.cardAliases = docSnap.data().aliases;
+          renderAll();
+        }
+      }, (error) => {
+        console.error('Card aliases snapshot error:', error);
+      });
     }
 
     // =========================================================================
     // 6. HELPER GETTERS & FORMATTERS
     // =========================================================================
+    function getCardDisplayName(cardOrId) {
+      const id = typeof cardOrId === 'string' ? cardOrId : cardOrId.id;
+      const baseName = typeof cardOrId === 'string'
+        ? (MASTER_CARDS.find(c => c.id === id)?.name || id)
+        : cardOrId.name;
+      const suffix = (state.cardAliases[id] || '').trim();
+      return suffix ? `${baseName} (${suffix})` : baseName;
+    }
+
     function getAllPeople() {
       const combined = [...DEFAULT_PEOPLE, ...state.customPeople];
       if (!state.peopleOrder || state.peopleOrder.length === 0) return combined;
@@ -1210,11 +1275,12 @@
 
       allAlertItems.forEach(({ card, paid, cardTotal, urgency }) => {
         const isToday = urgency === 'today';
+        const sched = getCardPeriodSchedule(card, state.selectedYear, state.selectedMonth);
         html += `
           <div class="bg-white rounded-xl p-2.5 border ${paid ? 'border-emerald-300 bg-emerald-50/40' : isToday ? 'border-rose-300' : 'border-amber-300'} flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs font-extrabold font-num text-slate-900">${card.name}</span>
+                <span class="text-xs font-extrabold font-num text-slate-900">${getCardDisplayName(card)}</span>
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
                   paid
                     ? 'bg-emerald-100 text-emerald-700'
@@ -1225,6 +1291,7 @@
                   ${paid ? 'จ่ายบัตรแล้ว' : isToday ? 'จ่ายวันนี้! (วันที่ ' + card.dueDay + ')' : 'พรุ่งนี้ต้องจ่าย (วันที่ ' + card.dueDay + ')'}
                 </span>
               </div>
+              <div class="text-[10px] text-slate-500 mt-0.5">${sched.fullText}</div>
               <div class="text-[11px] text-slate-500 mt-0.5 font-num">
                 ยอดรอบนี้: <strong class="text-slate-800">${formatCurrency(cardTotal)}</strong>
               </div>
@@ -1305,7 +1372,8 @@
         if (!state.showAllCards && cardTxs.length === 0) return false;
 
         if (query) {
-          const matchCard = card.name.toLowerCase().includes(query) || card.bank.toLowerCase().includes(query);
+          const aliasText = (state.cardAliases[card.id] || '').toLowerCase();
+          const matchCard = card.name.toLowerCase().includes(query) || card.bank.toLowerCase().includes(query) || aliasText.includes(query);
           const matchTx = cardTxs.some(t => {
             const p = getPersonById(t.personId);
             return (t.note || '').toLowerCase().includes(query) || p.name.toLowerCase().includes(query);
@@ -1365,6 +1433,8 @@
           const cardTotal = cardTxs.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
           const cardPaid = isCardPaid(card.id);
           const payAlert = getCardPayDateAlert(card);
+          const sched = getCardPeriodSchedule(card, state.selectedYear, state.selectedMonth);
+          const cardSuffix = (state.cardAliases[card.id] || '').trim();
 
           const personTotals = {};
           cardTxs.forEach(t => {
@@ -1402,6 +1472,11 @@
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <h3 class="text-base font-extrabold font-num text-slate-900 tracking-tight">${card.name}</h3>
+                      ${cardSuffix ? `<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">${cardSuffix}</span>` : ''}
+                      <button onclick="openEditCardAlias('${card.id}')" title="เพิ่ม/แก้ไขชื่อด้านหลังบัตร ${card.name}" class="px-1.5 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 text-[10px] font-semibold flex items-center gap-1 transition">
+                        <i data-lucide="tag" class="w-3 h-3"></i>
+                        <span>${cardSuffix ? 'แก้ชื่อ' : '+ชื่อหลังบัตร'}</span>
+                      </button>
                       <button onclick="openAddModalForCard('${card.id}')" title="เพิ่มรายการในบัตร ${card.name}" class="p-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition">
                         <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                       </button>
@@ -1413,12 +1488,18 @@
                         </span>
                       ` : ''}
                     </div>
-                    <div class="flex items-center gap-1.5 flex-wrap mt-1 text-[11px] text-slate-500">
-                      <span class="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md font-medium text-slate-700">
-                        <i data-lucide="scissors" class="w-3 h-3 text-amber-600"></i> สรุปยอดวันที่ ${card.closingDay}
+                    <div class="flex items-center gap-1.5 flex-wrap mt-1.5 text-[11px]">
+                      <span class="inline-flex items-center gap-1 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md font-semibold text-amber-900">
+                        <i data-lucide="calendar-range" class="w-3 h-3 text-amber-600"></i> ${sched.periodLabel}
                       </span>
-                      <span class="inline-flex items-center gap-1 ${payAlert && !cardPaid ? 'bg-rose-100 text-rose-800 font-bold' : 'bg-slate-100 text-slate-700 font-medium'} px-2 py-0.5 rounded-md">
-                        <i data-lucide="calendar-check" class="w-3 h-3 ${payAlert && !cardPaid ? 'text-rose-600' : 'text-emerald-600'}"></i> จ่ายวันที่ ${card.dueDay}
+                      <span class="inline-flex items-center gap-1 ${
+                        payAlert && !cardPaid
+                          ? 'bg-rose-100 border border-rose-300 text-rose-800 font-bold'
+                          : sched.isNextMonthPay
+                            ? 'bg-indigo-50 border border-indigo-200 text-indigo-800 font-semibold'
+                            : 'bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold'
+                      } px-2 py-0.5 rounded-md">
+                        <i data-lucide="calendar-check" class="w-3 h-3 ${payAlert && !cardPaid ? 'text-rose-600' : 'text-emerald-600'}"></i> ${sched.dueLabel}
                       </span>
                     </div>
                   </div>
@@ -1738,15 +1819,18 @@
                     const sub = txsOnCard.reduce((s, t) => s + (Number(t.amount) || 0), 0);
                     const cardMeta = MASTER_CARDS.find(c => c.id === cid);
                     const bStyle = cardMeta ? BANK_STYLES[cardMeta.bank] : BANK_STYLES['BBL'];
+                    const sched = cardMeta ? getCardPeriodSchedule(cardMeta, state.selectedYear, state.selectedMonth) : null;
 
                     return `
                       <div class="rounded-2xl border border-slate-200/90 overflow-hidden bg-slate-50/40">
-                        <div class="px-3 py-2 bg-white border-b border-slate-100 flex items-center justify-between">
-                          <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full ${bStyle.bg}"></span>
-                            <span class="text-xs font-extrabold font-num text-slate-800">${cid}</span>
-                            ${cardMeta ? `<span class="text-[10px] text-slate-400">(จ่ายวันที่ ${cardMeta.dueDay})</span>` : ''}
+                        <div class="px-3 py-2 bg-white border-b border-slate-100 flex items-center justify-between gap-2">
+                          <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                            <span class="w-2 h-2 rounded-full ${bStyle.bg} shrink-0"></span>
+                            <span class="text-xs font-extrabold font-num text-slate-800">${getCardDisplayName(cid)}</span>
+                            ${sched ? `<span class="text-[10px] text-slate-500">(${sched.dueLabel})</span>` : ''}
                           </div>
+                          <span class="text-xs font-bold font-num text-indigo-700 shrink-0">${formatCurrency(sub)}</span>
+                        </div>
                           <span class="text-xs font-bold font-num text-indigo-700">${formatCurrency(sub)}</span>
                         </div>
                         <div class="divide-y divide-slate-100">
@@ -1853,7 +1937,7 @@
       if (!select) return;
       const currentVal = select.value;
       select.innerHTML = MASTER_CARDS.map(card => `
-        <option value="${card.id}">${card.name} — (สรุปยอดวันที่ ${card.closingDay} / จ่ายวันที่ ${card.dueDay})</option>
+        <option value="${card.id}">${getCardDisplayName(card)} — (สรุปยอดวันที่ ${card.closingDay} / จ่ายวันที่ ${card.dueDay}${card.dueDay < card.closingDay ? ' เดือนหน้า' : ''})</option>
       `).join('');
       if (currentVal && MASTER_CARDS.some(c => c.id === currentVal)) {
         select.value = currentVal;
@@ -2384,75 +2468,76 @@ Extract the following details accurately in JSON:
       }
     };
 
-    window.openAddModal = function() {
-      document.getElementById('expenseModalTitle').textContent = 'บันทึกรายจ่ายใหม่';
-      document.getElementById('editExpenseId').value = '';
-      document.getElementById('attachedSlipBase64').value = '';
-      document.getElementById('expenseForm').reset();
-      document.getElementById('slipPreviewBox').classList.add('hidden');
-      setEntryMode('manual');
+    window.openEditCardAlias = function(cardId) {
+      const card = MASTER_CARDS.find(c => c.id === cardId);
+      if (!card) return;
+      const existing = state.cardAliases[cardId] || '';
 
-      const now = new Date();
-      const defaultDate = now >= new Date('2026-12-01')
-        ? now.toISOString().split('T')[0]
-        : '2026-12-04';
-      document.getElementById('txDateInput').value = defaultDate;
-
-      selectFormPerson(getAllPeople()[0].id);
-      togglePaymentType();
-      updateBillingPreview();
-
-      document.getElementById('expenseModal').classList.remove('hidden');
-      lucide.createIcons();
-    };
-
-    window.openCashSlipModal = function() {
-      openAddModal();
-      document.getElementById('expenseModalTitle').textContent = 'บันทึกเงินสด / โอนเงิน (แนบสลิป)';
-      const cashRadio = document.querySelector('input[name="paymentType"][value="cash"]');
-      if (cashRadio) {
-        cashRadio.checked = true;
-        togglePaymentType();
+      // Create lightweight inline modal for editing suffix name after credit card
+      let modal = document.getElementById('cardAliasModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'cardAliasModal';
+        modal.className = 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4';
+        document.body.appendChild(modal);
       }
-      setEntryMode('slip');
+
+      modal.innerHTML = `
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">ตั้งชื่อด้านหลังบัตร ${card.name}</h3>
+              <p class="text-xs text-slate-500">แสดงต่อท้ายชื่อบัตรและอัปเดตเรียลไทม์ทุกเครื่อง</p>
+            </div>
+            <button type="button" onclick="document.getElementById('cardAliasModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อต่อท้าย (เช่น ชื่อเจ้าของบัตร, บัตรหลัก, บัตรเสริม)</label>
+            <input type="text" id="cardAliasInput" maxlength="25" value="${existing.replace(/"/g, '&quot;')}" placeholder="เช่น MIX, PAI, บัตรหลัก..." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="saveCardAlias('${card.id}', '')" class="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">
+              ลบชื่อออก
+            </button>
+            <button type="button" onclick="saveCardAlias('${card.id}', document.getElementById('cardAliasInput').value)" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md">
+              บันทึกชื่อหลังบัตร
+            </button>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
       lucide.createIcons();
+      setTimeout(() => document.getElementById('cardAliasInput')?.focus(), 50);
     };
 
-    window.openCashSlipModalForPerson = function(personId) {
-      openCashSlipModal();
-      selectFormPerson(personId);
-    };
+    window.saveCardAlias = async function(cardId, rawSuffix) {
+      const modal = document.getElementById('cardAliasModal');
+      if (modal) modal.classList.add('hidden');
 
-    window.openAddModalForCard = function(cardId) {
-      openAddModal();
-      document.querySelector('input[name="paymentType"][value="card"]').checked = true;
-      togglePaymentType();
-      document.getElementById('cardSelect').value = cardId;
-      updateBillingPreview();
-    };
-
-    window.openAddModalForPerson = function(personId) {
-      openAddModal();
-      selectFormPerson(personId);
-    };
-
-    window.closeAddModal = function() {
-      document.getElementById('expenseModal').classList.add('hidden');
-    };
-
-    window.setEntryMode = function(mode) {
-      const manualBtn = document.getElementById('modeManualBtn');
-      const slipBtn = document.getElementById('modeSlipBtn');
-      const slipPanel = document.getElementById('slipScannerPanel');
-
-      if (mode === 'slip') {
-        slipPanel.classList.remove('hidden');
-        slipBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-indigo-600 shadow-xs flex items-center justify-center gap-1.5 transition';
-        manualBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition';
+      const suffix = (rawSuffix || '').trim();
+      const nextAliases = { ...state.cardAliases };
+      if (suffix) {
+        nextAliases[cardId] = suffix;
       } else {
-        slipPanel.classList.add('hidden');
-        manualBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-indigo-600 shadow-xs flex items-center justify-center gap-1.5 transition';
-        slipBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition';
+        delete nextAliases[cardId];
+      }
+
+      state.cardAliases = nextAliases;
+      persistLocalData();
+      renderAll();
+      showToast(suffix ? `อัปเดตชื่อบัตร ${cardId} (${suffix}) แล้ว` : `ลบชื่อต่อท้ายบัตร ${cardId} แล้ว`);
+
+      if (db && state.user) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mix_app_meta', 'card_aliases'), {
+            aliases: nextAliases,
+            updatedAt: new Date().toISOString()
+          });
+        } catch (err) {
+          console.error('Save card alias error:', err);
+        }
       }
     };
 
@@ -2675,7 +2760,7 @@ Extract the following details accurately in JSON:
         lines.push('\n💳 รายการบัตรเครดิต:');
         cardTxs.sort((a, b) => (a.cardId || '').localeCompare(b.cardId || '')).forEach(t => {
           cardSum += Number(t.amount) || 0;
-          lines.push(`• [${t.cardId}] ${t.note || 'รูดบัตร'} (${formatShortDate(t.txDate)}): ${formatCurrency(t.amount)}`);
+          lines.push(`• [${getCardDisplayName(t.cardId)}] ${t.note || 'รูดบัตร'} (${formatShortDate(t.txDate)}): ${formatCurrency(t.amount)}`);
         });
       }
 
