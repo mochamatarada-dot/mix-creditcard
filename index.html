@@ -418,6 +418,12 @@
       </div>
 
       <div class="p-5 space-y-4 max-h-[76vh] overflow-y-auto custom-scrollbar">
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+          <div class="font-extrabold">หากขึ้น Missing or insufficient permissions:</div>
+          <div>1. เปิด Firebase Console &rarr; Authentication &rarr; Sign-in method แล้วเปิด <strong>Anonymous</strong></div>
+          <div>2. เปิด Firestore Database &rarr; Rules แล้วอนุญาตอ่าน/เขียน (เช่น <code class="font-mono">allow read, write: if request.auth != null;</code>)</div>
+        </div>
+
         <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-xs font-extrabold text-emerald-900">สำรองข้อมูลทั้งหมด (ไฟล์ .json)</div>
@@ -964,11 +970,6 @@
         saveLocalData();
         populateYearAndMonthDropdowns();
         renderAll();
-
-        // หากข้อมูลในเครื่องมีมากกว่าหรือใหม่กว่า Cloud ให้ดันขึ้น Cloud ทันทีเพื่อไม่ให้ข้อมูลหาย
-        if (state.transactions.length > remoteTx.length && cloudDocRef) {
-          void pushStateToCloud(false);
-        }
       } finally {
         isRemoteUpdating = false;
       }
@@ -1027,8 +1028,8 @@
         if (showSuccessToast) showToast('ซิงค์ข้อมูลขึ้น Cloud สำเร็จแล้ว ✓');
       } catch (err) {
         console.error('pushStateToCloud error:', err);
-        setSyncBadge('error', 'Sync Error');
-        if (showSuccessToast) showToast('ส่งข้อมูลขึ้น Cloud ไม่สำเร็จ กรุณาตรวจสอบ Firebase Rules');
+        setSyncBadge('local', 'Local Mode');
+        if (showSuccessToast) showToast('บันทึกในเครื่องแล้ว (Cloud ยังไม่ได้เปิดสิทธิ์/Rules)');
       }
     }
 
@@ -1062,15 +1063,17 @@
               }
             },
             (err) => {
-              console.error('onSnapshot error:', err);
               liveListenerAttached = false;
-              setSyncBadge('error', 'Cloud Error');
+              if (err && err.code === 'permission-denied') {
+                console.warn('Firestore permission denied; staying in Local Mode until rules/auth allow access.');
+                setSyncBadge('local', 'Local Mode');
+              } else {
+                console.error('onSnapshot error:', err);
+                setSyncBadge('error', 'Cloud Error');
+              }
             }
           );
         };
-
-        // เริ่มเชื่อมต่อ Firestore ทันที เพื่อให้ขึ้น Live Sync ได้แม้ Anonymous Sign-in ไม่เปิดหรือช้า
-        attachRealtimeListener();
 
         onAuthStateChanged(auth, (user) => {
           if (user && !liveListenerAttached) {
@@ -1079,13 +1082,17 @@
         });
 
         try {
-          await signInAnonymously(auth);
+          const cred = await signInAnonymously(auth);
+          if (cred && cred.user && !liveListenerAttached) {
+            attachRealtimeListener();
+          }
         } catch (authErr) {
-          console.warn('Anonymous sign-in skipped/warning:', authErr);
+          console.warn('Anonymous sign-in unavailable; trying direct Firestore listener:', authErr);
+          attachRealtimeListener();
         }
       } catch (err) {
         console.error('initFirebaseSync error:', err);
-        setSyncBadge('error', 'Cloud Error');
+        setSyncBadge('local', 'Local Mode');
       }
     }
 
@@ -1468,11 +1475,12 @@
             const itemsHtml =
               pTxs.length === 0
                 ? `<div class="text-xs text-slate-400 py-2">ไม่มีรายการในรอบบิลนี้</div>`
-                : `<div class="space-y-1.5 mt-2 pt-2 border-t border-slate-100 max-h-52 overflow-y-auto custom-scrollbar">
+                : `<div class="space-y-1.5 mt-2 pt-2 border-t border-slate-100 max-h-56 overflow-y-auto custom-scrollbar">
                     ${pTxs
                       .map((tx) => {
                         const cardObj = MASTER_CARDS.find((c) => c.id === tx.cardId);
-                        const sourceLabel = tx.paymentMethod === 'cash' ? 'เงินสด/โอน' : cardObj ? `${cardObj.bank}-${cardObj.number}` : 'บัตร';
+                        const alias = cardObj && state.cardAliases[cardObj.id] ? ` ${state.cardAliases[cardObj.id]}` : '';
+                        const sourceLabel = tx.paymentMethod === 'cash' ? 'เงินสด/โอน' : cardObj ? `${cardObj.bank}-${cardObj.number}${alias}` : 'บัตร';
                         return `
                           <div class="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-lg bg-slate-50">
                             <div class="min-w-0 flex-1 truncate">
@@ -1560,11 +1568,29 @@
       return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
+    let lucideRenderTimer = null;
+    function scheduleIconsRefresh() {
+      if (lucideRenderTimer) clearTimeout(lucideRenderTimer);
+      lucideRenderTimer = setTimeout(() => {
+        try {
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+          }
+        } catch (_) {
+          // ignore icon refresh errors
+        }
+      }, 60);
+    }
+
     function renderAll() {
       const cycleTxs = getTransactionsForSelectedCycle();
       updateKpis(cycleTxs);
-      renderPage1();
-      renderPage2();
+      if (state.activePage === 1) {
+        renderPage1();
+      } else {
+        renderPage2();
+      }
+      scheduleIconsRefresh();
     }
 
     // =========================================================================
