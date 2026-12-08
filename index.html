@@ -80,6 +80,26 @@
 
             <!-- Action Toolbar -->
             <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openGoogleSheetModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs transition cursor-pointer">
+                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                        <line x1="3" y1="9" x2="21" y2="9"></line>
+                        <line x1="3" y1="15" x2="21" y2="15"></line>
+                        <line x1="9" y1="3" x2="9" y2="21"></line>
+                    </svg>
+                    <span>Google Sheet</span>
+                </button>
+
+                <button type="button" onclick="exportExcelCsv()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer">
+                    <svg class="w-4 h-4 text-teal-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="8" y1="13" x2="16" y2="13"></line>
+                        <line x1="8" y1="17" x2="16" y2="17"></line>
+                    </svg>
+                    <span>ส่งออก Excel</span>
+                </button>
+
                 <button type="button" onclick="exportBackupJson()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer">
                     <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -200,12 +220,15 @@
 
         <!-- Page Navigation Tabs -->
         <section class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div class="inline-flex bg-slate-200/70 p-1 rounded-2xl w-full sm:w-auto">
-                <button type="button" id="tabBtnPage1" onclick="switchTab(1)" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-indigo-700 shadow-xs transition cursor-pointer">
-                    หน้า 1: ภาพรวมบัตรเครดิต (32 ใบ)
+            <div class="inline-flex flex-wrap sm:flex-nowrap bg-slate-200/70 p-1 rounded-2xl w-full sm:w-auto gap-1">
+                <button type="button" id="tabBtnPage1" onclick="switchTab(1)" class="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-xs transition cursor-pointer">
+                    หน้า 1: บัตรเครดิต (32 ใบ)
                 </button>
-                <button type="button" id="tabBtnPage2" onclick="switchTab(2)" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
-                    หน้า 2: สรุปยอดแยกตามรายคน
+                <button type="button" id="tabBtnPage2" onclick="switchTab(2)" class="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    หน้า 2: สรุปยอดรายคน
+                </button>
+                <button type="button" id="tabBtnPage3" onclick="switchTab(3)" class="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    หน้า 3: ยอดผ่อนล่วงหน้า
                 </button>
             </div>
         </section>
@@ -214,7 +237,7 @@
         <section id="page1Section" class="space-y-4">
             <!-- Filters & Search -->
             <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs space-y-3">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <!-- Search Input -->
                     <div class="relative flex-1">
                         <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -223,11 +246,30 @@
                         <input type="text" id="cardSearchInput" oninput="renderPage1()" placeholder="ค้นหาชื่อบัตร, เลขท้าย 4 ตัว, ชื่อเล่น, ชื่อคน หรือรายละเอียด..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition">
                     </div>
 
-                    <!-- Show only active toggle -->
-                    <label class="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer select-none shrink-0">
-                        <input type="checkbox" id="onlyActiveCardsToggle" onchange="renderPage1()" class="w-4 h-4 accent-indigo-600 rounded">
-                        <span class="text-xs font-semibold text-slate-700">แสดงเฉพาะบัตรที่มียอด</span>
-                    </label>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <!-- Sort By Dropdown (A-Z / Due Date / Amount) -->
+                        <select id="cardSortSelect" onchange="renderPage1()" class="px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer">
+                            <option value="alpha">เรียงตามชื่อบัตร (A-Z)</option>
+                            <option value="due">เรียงตามวันจ่าย (Due Date)</option>
+                            <option value="amount">เรียงตามยอดสูง → ต่ำ</option>
+                        </select>
+
+                        <!-- View Mode Toggle (Icon Grid vs Full Card List) -->
+                        <div class="inline-flex bg-slate-100 p-1 rounded-2xl border border-slate-200">
+                            <button type="button" id="viewBtnIcon" onclick="setCardViewMode('icon')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer">
+                                ไอคอนบัตร
+                            </button>
+                            <button type="button" id="viewBtnFull" onclick="setCardViewMode('full')" class="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                                การ์ดเต็ม
+                            </button>
+                        </div>
+
+                        <!-- Show only active toggle -->
+                        <label class="inline-flex items-center gap-2 px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+                            <input type="checkbox" id="onlyActiveCardsToggle" onchange="renderPage1()" class="w-4 h-4 accent-indigo-600 rounded">
+                            <span class="text-xs font-semibold text-slate-700">เฉพาะบัตรที่มียอด</span>
+                        </label>
+                    </div>
                 </div>
 
                 <!-- Bank Filter Pills (Sorted A-Z) -->
@@ -235,7 +277,7 @@
             </div>
 
             <!-- Credit Cards Grid -->
-            <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+            <div id="cardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
         </section>
 
         <!-- ==================== PAGE 2: PEOPLE SUMMARY VIEW ==================== -->
@@ -252,6 +294,34 @@
             </div>
 
             <div id="peopleGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== PAGE 3: INSTALLMENT DASHBOARD ==================== -->
+        <section id="page3Section" class="hidden space-y-4">
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">สรุปยอดผ่อนชำระล่วงหน้า (Installment Dashboard)</h2>
+                    <p class="text-xs text-slate-500">ติดตามยอดผ่อนที่ยังค้างอยู่ทั้งหมด ตั้งแต่รอบบิลปัจจุบันเป็นต้นไป แยกตามเดือนและรายการ</p>
+                </div>
+                <button type="button" onclick="openAddTransactionModal('card')" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200 transition cursor-pointer shrink-0">
+                    + เพิ่มรายการผ่อนใหม่
+                </button>
+            </div>
+
+            <!-- Installment KPIs -->
+            <div id="installmentKpis" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+            <!-- Monthly Future Installment Breakdown -->
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3">
+                <h3 class="text-sm font-bold text-slate-900">ยอดผ่อนรวมแยกตามเดือนล่วงหน้า</h3>
+                <div id="installmentMonthlyGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+            </div>
+
+            <!-- Active Installment Plans -->
+            <div class="space-y-3">
+                <h3 class="text-sm font-bold text-slate-900 px-1">รายการผ่อนที่กำลังดำเนินอยู่ทั้งหมด</h3>
+                <div id="installmentPlansList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+            </div>
         </section>
 
     </main>
@@ -395,6 +465,14 @@
                         </label>
 
                         <div id="txSplitFields" class="hidden space-y-3 pt-2.5 border-t border-sky-200/80">
+                            <!-- Quick Split Presets -->
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-bold text-sky-900 mr-0.5">หารด่วน:</span>
+                                <button type="button" onclick="applyQuickSplitPreset(['MIX', 'PAI'])" class="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-300 text-[11px] font-bold transition cursor-pointer">MIX + PAI (50/50)</button>
+                                <button type="button" onclick="applyQuickSplitPreset(['MIX', 'PAI', 'PHUKARN'])" class="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-300 text-[11px] font-bold transition cursor-pointer">MIX + PAI + PHUKARN</button>
+                                <button type="button" onclick="clearSplitSelection()" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition cursor-pointer">ล้าง</button>
+                            </div>
+
                             <!-- Split Mode Toggle -->
                             <div class="grid grid-cols-2 gap-2">
                                 <button type="button" id="splitModeEqualBtn" onclick="setSplitMode('equal')" class="py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer">
@@ -742,6 +820,94 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL 7: CARD DETAIL MODAL (CLICK FROM CARD ICON) ==================== -->
+    <div id="cardDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
+        <div class="min-h-full flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl p-5 sm:p-6 animate-fade-up space-y-4">
+                <div id="cardDetailContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 8: GOOGLE SHEETS SYNC (SAME FILE + AUTO EOD) ==================== -->
+    <div id="googleSheetModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
+        <div class="min-h-full flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl p-5 sm:p-6 animate-fade-up space-y-4">
+                <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                <line x1="3" y1="9" x2="21" y2="9"></line>
+                                <line x1="3" y1="15" x2="21" y2="15"></line>
+                                <line x1="9" y1="3" x2="9" y2="21"></line>
+                            </svg>
+                        </span>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-bold text-slate-900">อัปเดตลง Google Sheet (ไฟล์เดิมอัตโนมัติ)</h3>
+                            <p class="text-xs text-slate-500">ส่งข้อมูลทั้งหมดอัปเดตทับไฟล์ Google Sheet เดิมของคุณทุกสิ้นวันหรือกดอัปเดตทันที</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeModal('googleSheetModal')" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+
+                <!-- Status Banner -->
+                <div id="gsheetStatusBanner" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700"></div>
+
+                <!-- Webhook URL Input -->
+                <div class="space-y-1.5">
+                    <label for="gsheetWebhookInput" class="block text-xs font-bold text-slate-700">Google Apps Script Web App URL (ของไฟล์ Google Sheet เดิมคุณ)</label>
+                    <input type="url" id="gsheetWebhookInput" placeholder="https://script.google.com/macros/s/...../exec" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-emerald-500 outline-none">
+                </div>
+
+                <!-- Auto End-of-Day Setting -->
+                <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                        <input type="checkbox" id="gsheetAutoEodCheckbox" class="w-4 h-4 accent-emerald-600 rounded">
+                        <div>
+                            <div class="text-xs font-bold text-emerald-950">อัปเดตอัตโนมัติทุกสิ้นวัน (Auto End-of-Day Sync)</div>
+                            <div class="text-[11px] text-emerald-700">เมื่อเปิดเว็บหลังเวลาที่กำหนด ระบบจะซิงค์ข้อมูลล่าสุดลงไฟล์เดิมให้วันละ 1 ครั้ง</div>
+                        </div>
+                    </label>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-xs font-semibold text-emerald-900">เวลา:</span>
+                        <input type="time" id="gsheetAutoTimeInput" value="21:00" class="px-2.5 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-slate-800 outline-none">
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="saveGoogleSheetSettings()" class="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition">
+                        บันทึกการตั้งค่า
+                    </button>
+                    <button type="button" id="gsheetSyncNowBtn" onclick="syncToGoogleSheet(false)" class="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-200 cursor-pointer transition">
+                        อัปเดตลง Google Sheet ทันที (ทับไฟล์เดิม)
+                    </button>
+                </div>
+
+                <!-- Setup Instructions & Copyable Apps Script -->
+                <details class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+                    <summary class="text-xs font-bold text-indigo-700 cursor-pointer select-none">
+                        วิธีเชื่อมต่อกับไฟล์ Google Sheet เดิมของคุณ (ทำครั้งเดียว 1 นาที)
+                    </summary>
+                    <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1 pt-2 leading-relaxed">
+                        <li>เปิดไฟล์ Google Sheet เดิมของคุณ แล้วไปที่เมนู <strong>ส่วนขยาย (Extensions) → Apps Script</strong></li>
+                        <li>ลบโค้ดเดิมออก แล้วกดปุ่ม <strong>คัดลอกโค้ด Apps Script</strong> ด้านล่างไปวางและกดบันทึก</li>
+                        <li>กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy) → การทำให้ใช้งานได้รายการใหม่ (New deployment) → เว็บแอป (Web app)</strong> เลือกสิทธิ์ผู้เข้าถึงเป็น <strong>ทุกคน (Anyone)</strong> แล้วนำลิงก์ <code>https://script.google.com/.../exec</code> มาวางในช่องด้านบน</li>
+                    </ol>
+                    <div class="pt-2 flex justify-end">
+                        <button type="button" onclick="copyAppsScriptCode()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                            คัดลอกโค้ด Apps Script
+                        </button>
+                    </div>
+                    <pre id="appsScriptPreview" class="p-3 rounded-xl bg-slate-900 text-emerald-300 text-[11px] overflow-x-auto max-h-44 font-mono leading-relaxed"></pre>
+                </details>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== TOAST NOTIFICATION ==================== -->
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
 
@@ -756,6 +922,10 @@
         // =========================================================================
         const STORAGE_KEY = "mix_creditcard_state_v3";
         const CUSTOM_FB_CONFIG_KEY = "mix_creditcard_custom_fb_config";
+        const GSHEET_URL_KEY = "mix_creditcard_gsheet_url";
+        const GSHEET_AUTO_EOD_KEY = "mix_creditcard_gsheet_eod_auto";
+        const GSHEET_AUTO_TIME_KEY = "mix_creditcard_gsheet_eod_time";
+        const GSHEET_LAST_SYNC_KEY = "mix_creditcard_gsheet_last_sync";
         const MAX_PEOPLE = 15;
 
         const DEFAULT_FIREBASE_CONFIG = {
@@ -987,12 +1157,15 @@
             people: [...DEFAULT_PEOPLE],
             cardAliases: {},
             paidStatus: {},
+            cardPaidStatus: {},
             updatedAt: 0
         };
 
         let selectedCycle = getCurrentCycle();
         let selectedBankFilter = "ALL";
         let currentTab = 1;
+        let cardViewMode = "icon"; // "icon" | "full"
+        let activeDetailCardId = null;
         let currentTxMode = "card";
         let splitMode = "equal"; // "equal" | "custom"
         let selectedSplitPeople = [];
@@ -1179,6 +1352,7 @@
                 people: sanitizePeopleList(incoming.people),
                 cardAliases: (incoming.cardAliases && typeof incoming.cardAliases === "object") ? { ...incoming.cardAliases } : {},
                 paidStatus: (incoming.paidStatus && typeof incoming.paidStatus === "object") ? { ...incoming.paidStatus } : {},
+                cardPaidStatus: (incoming.cardPaidStatus && typeof incoming.cardPaidStatus === "object") ? { ...incoming.cardPaidStatus } : {},
                 updatedAt: incoming.updatedAt || Date.now()
             };
 
@@ -1394,6 +1568,7 @@
 
             const query = (document.getElementById("cardSearchInput")?.value || "").trim().toLowerCase();
             const onlyActive = Boolean(document.getElementById("onlyActiveCardsToggle")?.checked);
+            const sortBy = document.getElementById("cardSortSelect")?.value || "alpha";
             const cycleCardTxs = getTransactionsForSelectedCycle().filter(t => t.type === "card");
 
             const txByCard = {};
@@ -1404,7 +1579,7 @@
                 txByCard[cid].push(tx);
             }
 
-            const filteredCards = MASTER_CARDS.filter(card => {
+            let filteredCards = MASTER_CARDS.filter(card => {
                 if (selectedBankFilter !== "ALL" && card.bank !== selectedBankFilter) return false;
                 const items = txByCard[card.id] || [];
                 if (onlyActive && items.length === 0) return false;
@@ -1421,22 +1596,83 @@
                 return true;
             });
 
+            // จัดเรียงตามที่ผู้ใช้เลือก (A-Z / Due Date / ยอดสูง-ต่ำ)
+            filteredCards = filteredCards.slice().sort((a, b) => {
+                if (sortBy === "due") {
+                    const aPaid = Boolean(state.cardPaidStatus?.[`${selectedCycle}__${a.id}`]);
+                    const bPaid = Boolean(state.cardPaidStatus?.[`${selectedCycle}__${b.id}`]);
+                    if (aPaid !== bPaid) return aPaid ? 1 : -1;
+                    return (a.dueDay - b.dueDay) || a.id.localeCompare(b.id);
+                }
+                if (sortBy === "amount") {
+                    const sumA = (txByCard[a.id] || []).reduce((s, t) => s + t.amount, 0);
+                    const sumB = (txByCard[b.id] || []).reduce((s, t) => s + t.amount, 0);
+                    return (sumB - sumA) || a.id.localeCompare(b.id);
+                }
+                return a.id.localeCompare(b.id);
+            });
+
             if (filteredCards.length === 0) {
+                grid.className = "grid grid-cols-1 gap-4";
                 grid.innerHTML = `
                     <div class="col-span-full bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-2">
                         <div class="text-sm font-bold text-slate-700">ไม่พบบัตรเครดิตที่ตรงกับเงื่อนไข</div>
-                        <div class="text-xs text-slate-400">ลองเปลี่ยนคำค้นหา หรือยกเลิกตัวกรอง "แสดงเฉพาะบัตรที่มียอด"</div>
+                        <div class="text-xs text-slate-400">ลองเปลี่ยนคำค้นหา หรือยกเลิกตัวกรอง "เฉพาะบัตรที่มียอด"</div>
                     </div>
                 `;
                 return;
             }
 
+            // มุมมองที่ 1: ไอคอนชื่อบัตร (คลิกเพื่อเปิดดูรายการเต็มของบัตรใบนั้น)
+            if (cardViewMode === "icon") {
+                grid.className = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3";
+                grid.innerHTML = filteredCards.map(card => {
+                    const items = txByCard[card.id] || [];
+                    const total = items.reduce((s, t) => s + t.amount, 0);
+                    const alias = state.cardAliases[card.id] || "";
+                    const bankBadgeClass = BANK_COLORS[card.bank] || "bg-slate-100 text-slate-700 border-slate-200";
+                    const hasAmount = total > 0;
+                    const isBankPaid = Boolean(state.cardPaidStatus?.[`${selectedCycle}__${card.id}`]);
+
+                    return `
+                        <button type="button" onclick="openCardDetailModal('${card.id}')" class="text-left bg-white rounded-3xl border ${isBankPaid ? "border-emerald-300 bg-emerald-50/25" : hasAmount ? "border-indigo-200 shadow-sm hover:border-indigo-400" : "border-slate-200/80 shadow-xs hover:border-slate-300"} p-3.5 flex flex-col justify-between gap-2.5 transition hover:-translate-y-0.5 active:scale-[0.99] cursor-pointer">
+                            <div class="flex items-start justify-between gap-2 w-full">
+                                ${getCardIconSvg(card)}
+                                <div class="flex flex-col items-end gap-1">
+                                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold border ${bankBadgeClass}">${card.bank}</span>
+                                    ${isBankPaid
+                                        ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-bold">จ่ายแล้ว ✓</span>`
+                                        : hasAmount
+                                            ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[9px] font-bold">จ่าย ${card.dueDay}</span>`
+                                            : `<span class="text-[9px] text-slate-400">จ่าย ${card.dueDay}</span>`
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="space-y-0.5 w-full">
+                                <div class="text-xs font-extrabold text-slate-900 truncate">${card.name}</div>
+                                <div class="text-[11px] font-semibold text-slate-500 truncate">${card.id}${alias ? ` • ${escapeHtml(alias)}` : ""}</div>
+                            </div>
+
+                            <div class="w-full pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
+                                <span class="text-[10px] font-semibold text-slate-400">${items.length} รายการ</span>
+                                <span class="text-xs sm:text-sm font-extrabold ${hasAmount ? "text-indigo-700" : "text-slate-400"}">${formatBaht(total)}</span>
+                            </div>
+                        </button>
+                    `;
+                }).join("");
+                return;
+            }
+
+            // มุมมองที่ 2: การ์ดเต็ม (แสดงรายการทั้งหมดบนหน้าหลักเลย)
+            grid.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4";
             grid.innerHTML = filteredCards.map(card => {
                 const items = (txByCard[card.id] || []).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
                 const total = items.reduce((s, t) => s + t.amount, 0);
                 const alias = state.cardAliases[card.id] || "";
                 const bankBadgeClass = BANK_COLORS[card.bank] || "bg-slate-100 text-slate-700 border-slate-200";
                 const hasAmount = total > 0;
+                const isBankPaid = Boolean(state.cardPaidStatus?.[`${selectedCycle}__${card.id}`]);
 
                 const itemsHtml = items.length === 0
                     ? `<div class="py-4 text-center text-xs text-slate-400">ยังไม่มีรายการในรอบบิลนี้</div>`
@@ -1463,7 +1699,7 @@
                     </div>`;
 
                 return `
-                    <article class="bg-white rounded-3xl border ${hasAmount ? "border-indigo-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between gap-3">
+                    <article class="bg-white rounded-3xl border ${isBankPaid ? "border-emerald-300 bg-emerald-50/20" : hasAmount ? "border-indigo-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between gap-3">
                         <div class="space-y-3">
                             <!-- Card Header with Distinct Card Icon -->
                             <div class="flex items-start justify-between gap-2.5">
@@ -1493,15 +1729,249 @@
                             <div>${itemsHtml}</div>
                         </div>
 
-                        <!-- Quick Add on This Card -->
-                        <div class="pt-2 border-t border-slate-100">
-                            <button type="button" onclick="openAddTransactionModal('card', '${card.id}')" class="w-full py-2 rounded-xl bg-slate-50 hover:bg-indigo-600 text-slate-700 hover:text-white text-xs font-bold border border-slate-200 hover:border-indigo-600 transition cursor-pointer">
-                                + เพิ่มรายการ / ยอดผ่อนบัตรนี้
+                        <!-- Quick Add & Bank Paid Toggle -->
+                        <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
+                            <button type="button" onclick="toggleCardBankPaid('${card.id}')" class="py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${isBankPaid ? "bg-emerald-600 text-white border-emerald-600" : "bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200"}">
+                                ${isBankPaid ? "จ่ายธนาคารแล้ว ✓" : "ติ๊กจ่ายธนาคาร"}
+                            </button>
+                            <button type="button" onclick="openAddTransactionModal('card', '${card.id}')" class="py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-indigo-600 text-slate-700 hover:text-white text-xs font-bold border border-slate-200 hover:border-indigo-600 transition cursor-pointer">
+                                + เพิ่มรายการ
                             </button>
                         </div>
                     </article>
                 `;
             }).join("");
+        }
+
+        function setCardViewMode(mode) {
+            cardViewMode = mode === "full" ? "full" : "icon";
+            const btnIcon = document.getElementById("viewBtnIcon");
+            const btnFull = document.getElementById("viewBtnFull");
+            if (btnIcon && btnFull) {
+                if (cardViewMode === "icon") {
+                    btnIcon.className = "px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer";
+                    btnFull.className = "px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+                } else {
+                    btnFull.className = "px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer";
+                    btnIcon.className = "px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+                }
+            }
+            renderPage1();
+        }
+
+        function openCardDetailModal(cardId) {
+            activeDetailCardId = cardId;
+            renderCardDetailModal();
+            openModal("cardDetailModal");
+        }
+
+        function renderCardDetailModal() {
+            const container = document.getElementById("cardDetailContent");
+            if (!container || !activeDetailCardId) return;
+            const card = getCardById(activeDetailCardId);
+            if (!card) return;
+
+            const items = getTransactionsForSelectedCycle()
+                .filter(t => t.type === "card" && normalizeCardId(t.cardId) === card.id)
+                .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+            const total = items.reduce((s, t) => s + t.amount, 0);
+            const alias = state.cardAliases[card.id] || "";
+            const bankBadgeClass = BANK_COLORS[card.bank] || "bg-slate-100 text-slate-700 border-slate-200";
+            const isBankPaid = Boolean(state.cardPaidStatus?.[`${selectedCycle}__${card.id}`]);
+
+            const itemsHtml = items.length === 0
+                ? `<div class="py-8 text-center text-xs text-slate-400">ยังไม่มีรายการในรอบบิล ${formatThaiCycle(selectedCycle)}</div>`
+                : `<div class="divide-y divide-slate-100 max-h-[50vh] overflow-y-auto pr-1">
+                    ${items.map(t => `
+                        <div class="py-3 flex items-start justify-between gap-3">
+                            <div class="min-w-0 flex-1 space-y-0.5">
+                                <div class="flex items-center flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">${escapeHtml(t.person)}</span>
+                                    ${renderInstallmentBadge(t)}
+                                    <span class="text-[11px] text-slate-400">${formatThaiDateShort(t.date)}</span>
+                                </div>
+                                ${t.note ? `<div class="text-xs text-slate-700 note-wrap leading-relaxed pt-0.5">${escapeHtml(t.note)}</div>` : ""}
+                            </div>
+                            <div class="text-right shrink-0 space-y-1">
+                                <div class="text-sm font-extrabold text-slate-900">${formatBaht(t.amount)}</div>
+                                <div class="flex items-center justify-end gap-1">
+                                    <button type="button" onclick="closeModal('cardDetailModal'); editTransaction('${t.id}')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 text-[11px] font-semibold cursor-pointer">แก้</button>
+                                    <button type="button" onclick="confirmDeleteTransaction('${t.id}')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 text-[11px] font-semibold cursor-pointer">ลบ</button>
+                                </div>
+                            </div>
+                        </div>
+                    `).join("")}
+                </div>`;
+
+            container.innerHTML = `
+                <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div class="flex items-start gap-3 min-w-0">
+                        ${getCardIconSvg(card)}
+                        <div class="min-w-0 space-y-0.5">
+                            <div class="flex items-center flex-wrap gap-1.5">
+                                <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${bankBadgeClass}">${card.bank}</span>
+                                <span class="text-base font-extrabold text-slate-900">${card.id}</span>
+                            </div>
+                            <div class="text-xs font-bold text-slate-700">${card.name}${alias ? ` <span class="text-indigo-600">• ${escapeHtml(alias)}</span>` : ""}</div>
+                            <div class="text-[11px] text-slate-500">สรุปยอดวันที่ ${card.cutoffDay} • ครบกำหนดจ่ายวันที่ ${card.dueDay} • รอบบิล ${formatThaiCycle(selectedCycle)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="openAliasModal('${card.id}')" class="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-500 hover:text-indigo-600 cursor-pointer" title="ตั้งชื่อเล่นบัตร">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                        </button>
+                        <button type="button" onclick="closeModal('cardDetailModal')" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between px-4 py-3 rounded-2xl ${total > 0 ? "bg-indigo-50 border border-indigo-100" : "bg-slate-50 border border-slate-100"}">
+                    <span class="text-xs font-bold ${total > 0 ? "text-indigo-800" : "text-slate-500"}">ยอดรวมรอบบิลนี้ (${items.length} รายการ)</span>
+                    <span class="text-lg font-extrabold ${total > 0 ? "text-indigo-700" : "text-slate-400"}">${formatBaht(total)}</span>
+                </div>
+
+                <div>${itemsHtml}</div>
+
+                <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" onclick="toggleCardBankPaid('${card.id}')" class="py-2.5 px-4 rounded-2xl text-xs font-bold border transition cursor-pointer ${isBankPaid ? "bg-emerald-600 text-white border-emerald-600" : "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200"}">
+                        ${isBankPaid ? "✓ จ่ายบิลธนาคารแล้ว (กดเพื่อยกเลิก)" : "ทำเครื่องหมาย: จ่ายบิลธนาคารแล้ว"}
+                    </button>
+                    <button type="button" onclick="closeModal('cardDetailModal'); openAddTransactionModal('card', '${card.id}')" class="py-2.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        + เพิ่มรายการ / ยอดผ่อนบัตรนี้
+                    </button>
+                </div>
+            `;
+        }
+
+        async function toggleCardBankPaid(cardId) {
+            if (!state.cardPaidStatus || typeof state.cardPaidStatus !== "object") {
+                state.cardPaidStatus = {};
+            }
+            const key = `${selectedCycle}__${cardId}`;
+            state.cardPaidStatus[key] = !state.cardPaidStatus[key];
+            renderPage1();
+            if (!document.getElementById("cardDetailModal")?.classList.contains("hidden")) {
+                renderCardDetailModal();
+            }
+            await persistState();
+            showToast(state.cardPaidStatus[key] ? `บันทึกจ่ายบิล ${cardId} เรียบร้อย ✓` : `ยกเลิกสถานะจ่ายบิล ${cardId}`, "info");
+        }
+
+        function renderPage3() {
+            const kpiEl = document.getElementById("installmentKpis");
+            const monthlyEl = document.getElementById("installmentMonthlyGrid");
+            const plansEl = document.getElementById("installmentPlansList");
+            if (!kpiEl || !monthlyEl || !plansEl) return;
+
+            const currentCycle = selectedCycle;
+            const futureInstTxs = state.transactions.filter(t =>
+                t.installmentTotal > 1 && t.cycle >= currentCycle
+            );
+
+            // จัดกลุ่มตามเดือนล่วงหน้า
+            const byMonth = {};
+            for (const t of futureInstTxs) {
+                if (!byMonth[t.cycle]) byMonth[t.cycle] = { count: 0, total: 0 };
+                byMonth[t.cycle].count++;
+                byMonth[t.cycle].total += t.amount;
+            }
+            const sortedMonths = Object.keys(byMonth).sort();
+            const totalRemaining = futureInstTxs.reduce((s, t) => s + t.amount, 0);
+            const nextCycle = addMonthsToCycle(currentCycle, 1);
+            const nextMonthSum = byMonth[nextCycle]?.total || 0;
+
+            // จัดกลุ่มตามแผนผ่อน (installmentGroupId)
+            const planMap = {};
+            for (const t of futureInstTxs) {
+                const key = t.installmentGroupId || `${t.cardId}_${t.person}_${t.note}_${t.installmentTotal}`;
+                if (!planMap[key]) planMap[key] = [];
+                planMap[key].push(t);
+            }
+            const plans = Object.values(planMap).map(list => {
+                list.sort((a, b) => (a.installmentCurrent || 0) - (b.installmentCurrent || 0));
+                const first = list[0];
+                const last = list[list.length - 1];
+                return {
+                    card: getCardById(first.cardId),
+                    cardId: first.cardId,
+                    person: first.person,
+                    note: first.note || "(ไม่ระบุรายละเอียด)",
+                    nextTerm: first.installmentCurrent,
+                    totalTerms: first.installmentTotal,
+                    remainingTerms: list.length,
+                    monthlyAmount: first.amount,
+                    remainingTotal: list.reduce((s, x) => s + x.amount, 0),
+                    startCycle: first.cycle,
+                    endCycle: last.cycle
+                };
+            }).sort((a, b) => a.endCycle.localeCompare(b.endCycle));
+
+            kpiEl.innerHTML = `
+                <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs">
+                    <div class="text-xs font-semibold text-slate-500">ยอดผ่อนคงเหลือทั้งหมด (ตั้งแต่ ${formatThaiCycle(currentCycle)})</div>
+                    <div class="mt-1.5 text-2xl font-extrabold text-amber-700">${formatBaht(totalRemaining)}</div>
+                    <div class="mt-0.5 text-[11px] text-slate-400">รวม ${futureInstTxs.length} งวดที่ยังค้างอยู่</div>
+                </div>
+                <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs">
+                    <div class="text-xs font-semibold text-slate-500">ยอดผ่อนเดือนถัดไป (${formatThaiCycle(nextCycle)})</div>
+                    <div class="mt-1.5 text-2xl font-extrabold text-indigo-700">${formatBaht(nextMonthSum)}</div>
+                    <div class="mt-0.5 text-[11px] text-slate-400">${byMonth[nextCycle]?.count || 0} รายการในเดือนหน้า</div>
+                </div>
+                <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs">
+                    <div class="text-xs font-semibold text-slate-500">จำนวนรายการผ่อนที่ยังค้างอยู่</div>
+                    <div class="mt-1.5 text-2xl font-extrabold text-slate-900">${plans.length} รายการ</div>
+                    <div class="mt-0.5 text-[11px] text-slate-400">กระจายใน ${sortedMonths.length} รอบบิล</div>
+                </div>
+            `;
+
+            if (sortedMonths.length === 0) {
+                monthlyEl.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-slate-400">ยังไม่มีรายการผ่อนค้างชำระตั้งแต่รอบบิลนี้เป็นต้นไป</div>`;
+            } else {
+                monthlyEl.innerHTML = sortedMonths.map(m => `
+                    <button type="button" onclick="selectCycleAndGoPage1('${m}')" class="p-3 rounded-2xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-left transition cursor-pointer">
+                        <div class="text-[11px] font-bold text-slate-600">${formatThaiCycle(m)}</div>
+                        <div class="text-sm font-extrabold text-indigo-700 mt-1">${formatBaht(byMonth[m].total)}</div>
+                        <div class="text-[10px] text-slate-400">${byMonth[m].count} งวด</div>
+                    </button>
+                `).join("");
+            }
+
+            if (plans.length === 0) {
+                plansEl.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-400">
+                        ไม่มีรายการผ่อนชำระที่ค้างอยู่ — กด "+ เพิ่มรายการผ่อนใหม่" เพื่อบันทึกยอดผ่อนได้เลย
+                    </div>
+                `;
+            } else {
+                plansEl.innerHTML = plans.map(p => {
+                    const pct = Math.min(100, Math.round(((p.totalTerms - p.remainingTerms) / p.totalTerms) * 100));
+                    return `
+                        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-start gap-2.5 min-w-0">
+                                    ${p.card ? getCardIconSvg(p.card) : ""}
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-bold text-slate-900 note-wrap">${escapeHtml(p.note)}</div>
+                                        <div class="text-[11px] text-slate-500">${p.card ? `${p.card.id} ${p.card.name}` : p.cardId} • ผู้รับผิดชอบ: <strong>${escapeHtml(p.person)}</strong></div>
+                                    </div>
+                                </div>
+                                <span class="px-2 py-1 rounded-xl bg-amber-100 text-amber-800 text-[11px] font-extrabold shrink-0">เหลือ ${p.remainingTerms}/${p.totalTerms} งวด</span>
+                            </div>
+
+                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full bg-amber-500 rounded-full" style="width: ${pct}%"></div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span class="text-slate-600">งวดละ <strong class="text-indigo-700">${formatBaht(p.monthlyAmount)}</strong></span>
+                                <span class="text-slate-600">คงเหลือรวม <strong class="text-slate-900">${formatBaht(p.remainingTotal)}</strong></span>
+                                <span class="text-[11px] text-slate-400">หมดรอบบิล ${formatThaiCycle(p.endCycle)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+            }
         }
 
         function renderPage2() {
@@ -1512,42 +1982,44 @@
             state.people = people;
             const cycleTxs = getTransactionsForSelectedCycle();
 
-            const displayPeople = [...people];
-            for (const t of cycleTxs) {
-                if (t.person && !displayPeople.includes(t.person)) {
-                    displayPeople.push(t.person);
-                }
+            const txByPerson = {};
+            for (const tx of cycleTxs) {
+                const p = tx.person || DEFAULT_PEOPLE[0];
+                if (!txByPerson[p]) txByPerson[p] = [];
+                txByPerson[p].push(tx);
             }
 
-            grid.innerHTML = displayPeople.map((person, index) => {
-                const items = cycleTxs
-                    .filter(t => t.person === person)
-                    .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+            // รวมชื่อคนที่มีรายการในรอบบิลนี้แต่ไม่อยู่ในลิสต์หลักด้วย (กันรายการหาย)
+            const displayPeople = [...people];
+            for (const p of Object.keys(txByPerson)) {
+                if (!displayPeople.includes(p)) displayPeople.push(p);
+            }
+
+            grid.innerHTML = displayPeople.map((person, idx) => {
+                const items = (txByPerson[person] || []).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
                 const cardSum = items.filter(t => t.type === "card").reduce((s, t) => s + t.amount, 0);
                 const cashSum = items.filter(t => t.type === "cash").reduce((s, t) => s + t.amount, 0);
                 const total = cardSum + cashSum;
-
-                const paidKey = `${selectedCycle}__${person}`;
-                const isPaid = Boolean(state.paidStatus[paidKey]);
+                const isPaid = Boolean(state.paidStatus?.[`${selectedCycle}__${person}`]);
                 const safePersonArg = escapeHtml(person).replace(/'/g, "\\'");
 
                 const itemsHtml = items.length === 0
-                    ? `<div class="py-5 text-center text-xs text-slate-400">ยังไม่มีรายการในรอบบิลนี้</div>`
+                    ? `<div class="py-4 text-center text-xs text-slate-400">ไม่มีรายการในรอบบิลนี้</div>`
                     : `<div class="divide-y divide-slate-100">
                         ${items.map(t => {
                             const card = t.type === "card" ? getCardById(t.cardId) : null;
                             const srcBadge = t.type === "cash"
                                 ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">เงินสด</span>`
-                                : `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">${card ? `${card.id} ${card.name}` : escapeHtml(t.cardId || "บัตร")}</span>`;
+                                : `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">${card ? `${card.id} ${card.name}` : escapeHtml(t.cardId)}</span>`;
                             return `
                                 <div class="py-2.5 flex items-start justify-between gap-2.5">
-                                    <div class="min-w-0 flex-1 space-y-1">
+                                    <div class="min-w-0 flex-1 space-y-0.5">
                                         <div class="flex items-center flex-wrap gap-1.5">
                                             ${srcBadge}
                                             ${renderInstallmentBadge(t)}
                                             <span class="text-[11px] text-slate-400">${formatThaiDateShort(t.date)}</span>
                                         </div>
-                                        ${t.note ? `<div class="text-xs text-slate-700 note-wrap leading-relaxed">${escapeHtml(t.note)}</div>` : ""}
+                                        ${t.note ? `<div class="text-xs text-slate-700 note-wrap leading-relaxed pt-0.5">${escapeHtml(t.note)}</div>` : ""}
                                     </div>
                                     <div class="text-right shrink-0 space-y-1">
                                         <div class="text-xs sm:text-sm font-extrabold text-slate-900">${formatBaht(t.amount)}</div>
@@ -1564,33 +2036,33 @@
                 return `
                     <article class="bg-white rounded-3xl border ${isPaid ? "border-emerald-300 bg-emerald-50/20" : total > 0 ? "border-violet-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between gap-3">
                         <div class="space-y-3">
+                            <!-- Person Header -->
                             <div class="flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-8 h-8 rounded-2xl bg-violet-100 text-violet-700 text-xs font-extrabold flex items-center justify-center shrink-0">${index + 1}</span>
+                                    <span class="w-8 h-8 rounded-2xl bg-violet-100 text-violet-700 text-xs font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
                                     <div class="min-w-0">
-                                        <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(person)}</h3>
-                                        <div class="text-[11px] text-slate-500">บัตร ${formatBaht(cardSum)} • เงินสด ${formatBaht(cashSum)}</div>
+                                        <div class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(person)}</div>
+                                        <div class="text-[11px] text-slate-400">บัตร ${formatBaht(cardSum)} • เงินสด ${formatBaht(cashSum)}</div>
                                     </div>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 ${isPaid ? "bg-emerald-100 text-emerald-700" : total > 0 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}">
-                                    ${isPaid ? "จ่ายแล้ว ✓" : total > 0 ? "รอชำระ" : "ไม่มียอด"}
-                                </span>
+                                <button type="button" onclick="togglePersonPaid('${safePersonArg}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${isPaid ? "bg-emerald-600 text-white border-emerald-600" : "bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200"}">
+                                    ${isPaid ? "จ่ายแล้ว ✓" : "รอชำระ"}
+                                </button>
                             </div>
 
-                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl ${total > 0 ? "bg-slate-900 text-white" : "bg-slate-50 text-slate-500"}">
-                                <span class="text-xs font-semibold">ยอดรวมสุทธิ (${items.length} รายการ)</span>
-                                <span class="text-base font-extrabold">${formatBaht(total)}</span>
+                            <!-- Subtotal -->
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl ${total > 0 ? "bg-violet-50/80 border border-violet-100" : "bg-slate-50 border border-slate-100"}">
+                                <span class="text-xs font-semibold ${total > 0 ? "text-violet-800" : "text-slate-500"}">ยอดรวม (${items.length} รายการ)</span>
+                                <span class="text-base font-extrabold ${total > 0 ? "text-violet-700" : "text-slate-400"}">${formatBaht(total)}</span>
                             </div>
 
+                            <!-- Unlimited Multi-line Items -->
                             <div>${itemsHtml}</div>
                         </div>
 
-                        <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
-                            <button type="button" onclick="copyPersonSummaryForLine('${safePersonArg}')" class="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold transition cursor-pointer">
-                                คัดลอกส่ง LINE
-                            </button>
-                            <button type="button" onclick="togglePersonPaid('${safePersonArg}')" class="py-2 px-3 rounded-xl ${isPaid ? "bg-slate-100 hover:bg-slate-200 text-slate-700" : "bg-indigo-600 hover:bg-indigo-700 text-white"} text-xs font-bold transition cursor-pointer">
-                                ${isPaid ? "ยกเลิกจ่ายแล้ว" : "ยืนยันจ่ายแล้ว"}
+                        <div class="pt-2 border-t border-slate-100">
+                            <button type="button" onclick="copyPersonSummaryForLine('${safePersonArg}')" class="w-full py-2 rounded-xl bg-slate-50 hover:bg-emerald-600 text-slate-700 hover:text-white text-xs font-bold border border-slate-200 hover:border-emerald-600 transition cursor-pointer">
+                                คัดลอกสรุปส่ง LINE
                             </button>
                         </div>
                     </article>
@@ -1598,15 +2070,8 @@
             }).join("");
         }
 
-        function renderAll() {
-            renderCycleDropdown();
-            renderKpis();
-            renderPage1();
-            renderPage2();
-        }
-
         // =========================================================================
-        // 6. TESSERACT.JS V5 SLIP OCR (PREPROCESS + THAI CLEANER + SMART PARSER)
+        // 6. TESSERACT.JS V5 SLIP OCR (PREPROCESS + THA+ENG + SMART PARSER)
         // =========================================================================
         function triggerSlipPicker() {
             const input = document.getElementById("slipFileInput");
@@ -1907,7 +2372,7 @@
                 progressBar.style.width = "100%";
                 statusText.textContent = "อ่านสลิปเรียบร้อยแล้ว!";
                 resultPreview.classList.remove("hidden");
-                showToast("อ่านข้อมูลจากสลิปเรียบร้อยแล้ว", "success");
+                showToast("อ่านข้อมูลจากสลิปเรียบร้อยแล้ว!", "success");
             } catch (err) {
                 console.error("Slip OCR Error:", err);
                 statusText.textContent = "ไม่สามารถอ่านสลิปได้ กรุณาลองใหม่";
@@ -1915,6 +2380,17 @@
             } finally {
                 uploadBtn.disabled = false;
                 uploadBtn.textContent = "เลือกรูปสลิป";
+            }
+        }
+
+        function renderAll() {
+            renderCycleDropdown();
+            renderKpis();
+            renderPage1();
+            renderPage2();
+            renderPage3();
+            if (!document.getElementById("cardDetailModal")?.classList.contains("hidden")) {
+                renderCardDetailModal();
             }
         }
 
@@ -2006,29 +2482,40 @@
             updateSplitPreview();
         }
 
+        function applyQuickSplitPreset(names) {
+            const people = sanitizePeopleList(state.people);
+            const valid = names.filter(n => people.includes(n));
+            if (valid.length < 2) {
+                showToast("ไม่พบรายชื่อที่ตรงกับชุดหารด่วนนี้", "error");
+                return;
+            }
+            selectedSplitPeople = [...valid];
+            splitCustomAmounts = {};
+            setSplitMode("equal");
+            renderSplitPeopleChips();
+            updateSplitPreview();
+            showToast(`เลือกหารด่วน: ${valid.join(" + ")} (หารเท่ากัน)`, "info");
+        }
+
+        function clearSplitSelection() {
+            selectedSplitPeople = [];
+            splitCustomAmounts = {};
+            renderSplitPeopleChips();
+            renderSplitCustomInputs();
+            updateSplitPreview();
+        }
+
         function setSplitMode(mode) {
             splitMode = mode === "custom" ? "custom" : "equal";
-            const eqBtn = document.getElementById("splitModeEqualBtn");
-            const cuBtn = document.getElementById("splitModeCustomBtn");
-            if (splitMode === "equal") {
-                eqBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
-                cuBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
-            } else {
-                cuBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
-                eqBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
-                const total = parseFloat(document.getElementById("txAmountInput")?.value || "0");
-                if (total > 0 && selectedSplitPeople.length > 0) {
-                    const even = Math.floor((total / selectedSplitPeople.length) * 100) / 100;
-                    let sum = 0;
-                    selectedSplitPeople.forEach((p, idx) => {
-                        if (splitCustomAmounts[p] === undefined || splitCustomAmounts[p] === "") {
-                            const v = idx === selectedSplitPeople.length - 1
-                                ? Math.round((total - sum) * 100) / 100
-                                : even;
-                            splitCustomAmounts[p] = v;
-                            sum = Math.round((sum + v) * 100) / 100;
-                        }
-                    });
+            const equalBtn = document.getElementById("splitModeEqualBtn");
+            const customBtn = document.getElementById("splitModeCustomBtn");
+            if (equalBtn && customBtn) {
+                if (splitMode === "equal") {
+                    equalBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
+                    customBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
+                } else {
+                    customBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
+                    equalBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
                 }
             }
             renderSplitCustomInputs();
@@ -2767,6 +3254,8 @@
                     parsedSmsItems.push({
                         ...p,
                         person: defaultPerson,
+                        isSplit: false,
+                        splitPeople: [],
                         cycle: calculateBillingCycle(p.date, "card", p.cardId)
                     });
                 }
@@ -2802,6 +3291,25 @@
                     `<option value="${escapeHtml(p)}" ${p === item.person ? "selected" : ""}>${escapeHtml(p)}</option>`
                 ).join("");
 
+                const splitChipsHtml = item.isSplit ? `
+                    <div class="p-2.5 rounded-xl bg-sky-50/80 border border-sky-200 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <span class="text-[11px] font-bold text-sky-900">เลือกคนหารบิล (${item.splitPeople.length} คน):</span>
+                            <button type="button" onclick="applySmsItemQuickSplit(${idx}, ['MIX','PAI'])" class="px-2 py-0.5 rounded-lg bg-white hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-300 text-[10px] font-bold cursor-pointer">
+                                MIX + PAI (50/50)
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-1">
+                            ${people.map(p => {
+                                const active = item.splitPeople.includes(p);
+                                const safeP = escapeHtml(p).replace(/'/g, "\\'");
+                                return `<button type="button" onclick="toggleSmsItemSplitPerson(${idx}, '${safeP}')" class="px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${active ? "bg-sky-600 text-white border-sky-600" : "bg-white text-slate-700 border-slate-200"}">${active ? "✓ " : ""}${escapeHtml(p)}</button>`;
+                            }).join("")}
+                        </div>
+                        ${item.splitPeople.length >= 2 ? `<div class="text-[11px] font-semibold text-emerald-700">ตกคนละประมาณ ${formatBaht(item.amount / item.splitPeople.length)}</div>` : `<div class="text-[11px] text-rose-600">กรุณาเลือกอย่างน้อย 2 คน</div>`}
+                    </div>
+                ` : "";
+
                 return `
                     <div class="p-3.5 rounded-2xl bg-violet-50/50 border ${item.cardMatched ? "border-violet-200" : "border-amber-300"} space-y-2.5">
                         <div class="flex items-center justify-between gap-2">
@@ -2811,22 +3319,59 @@
                                 <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 text-[10px] font-bold">รอบบิล ${formatThaiCycle(item.cycle)}</span>
                                 ${!item.cardMatched ? `<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-bold">ไม่พบเลขท้ายบัตร (กรุณาเลือก)</span>` : ""}
                             </div>
-                            <button type="button" onclick="removeParsedSmsItem(${idx})" class="text-xs font-bold text-rose-500 hover:text-rose-700 cursor-pointer">ลบ</button>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" onclick="toggleSmsItemSplit(${idx})" class="px-2 py-0.5 rounded-lg text-[11px] font-bold border cursor-pointer ${item.isSplit ? "bg-sky-600 text-white border-sky-600" : "bg-white text-sky-700 border-sky-300 hover:bg-sky-50"}">
+                                    ${item.isSplit ? "✓ หารหลายคน" : "หารหลายคน"}
+                                </button>
+                                <button type="button" onclick="removeParsedSmsItem(${idx})" class="text-xs font-bold text-rose-500 hover:text-rose-700 cursor-pointer">ลบ</button>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <select onchange="updateParsedSmsField(${idx}, 'cardId', this.value)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800">
                                 ${cardOptions}
                             </select>
-                            <select onchange="updateParsedSmsField(${idx}, 'person', this.value)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800">
+                            <select onchange="updateParsedSmsField(${idx}, 'person', this.value)" ${item.isSplit ? "disabled" : ""} class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 disabled:opacity-40">
                                 ${personOptions}
                             </select>
                         </div>
+
+                        ${splitChipsHtml}
 
                         <input type="text" value="${escapeHtml(item.note)}" onchange="updateParsedSmsField(${idx}, 'note', this.value)" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800" placeholder="รายละเอียด / ชื่อร้านค้า">
                     </div>
                 `;
             }).join("");
+        }
+
+        function toggleSmsItemSplit(idx) {
+            const item = parsedSmsItems[idx];
+            if (!item) return;
+            item.isSplit = !item.isSplit;
+            if (item.isSplit && item.splitPeople.length < 2) {
+                const people = sanitizePeopleList(state.people);
+                const second = people.find(p => p !== item.person) || DEFAULT_PEOPLE[1];
+                item.splitPeople = Array.from(new Set([item.person, second]));
+            }
+            renderSmsParsedPreview();
+        }
+
+        function toggleSmsItemSplitPerson(idx, person) {
+            const item = parsedSmsItems[idx];
+            if (!item) return;
+            const pos = item.splitPeople.indexOf(person);
+            if (pos >= 0) item.splitPeople.splice(pos, 1);
+            else item.splitPeople.push(person);
+            renderSmsParsedPreview();
+        }
+
+        function applySmsItemQuickSplit(idx, names) {
+            const item = parsedSmsItems[idx];
+            if (!item) return;
+            const people = sanitizePeopleList(state.people);
+            item.isSplit = true;
+            item.splitPeople = names.filter(n => people.includes(n));
+            renderSmsParsedPreview();
         }
 
         function updateParsedSmsField(idx, field, value) {
@@ -2847,30 +3392,60 @@
         async function saveAllParsedSms() {
             if (parsedSmsItems.length === 0) return;
             let lastCycle = selectedCycle;
+            let totalSaved = 0;
 
             for (const item of parsedSmsItems) {
                 const cycle = calculateBillingCycle(item.date, "card", item.cardId);
                 lastCycle = cycle;
-                state.transactions.push({
-                    id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                    type: "card",
-                    cardId: item.cardId,
-                    person: item.person,
-                    date: item.date,
-                    cycle,
-                    amount: item.amount,
-                    note: item.note,
-                    createdAt: Date.now()
-                });
+
+                if (item.isSplit && item.splitPeople.length >= 2) {
+                    const count = item.splitPeople.length;
+                    const exactTotal = Math.round(item.amount * 100) / 100;
+                    const base = Math.floor((exactTotal / count) * 100) / 100;
+                    const splitGroupId = `split_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                    let running = 0;
+                    item.splitPeople.forEach((p, pIdx) => {
+                        const amt = pIdx === count - 1
+                            ? Math.round((exactTotal - running) * 100) / 100
+                            : base;
+                        running = Math.round((running + amt) * 100) / 100;
+                        state.transactions.push({
+                            id: `tx_${Date.now()}_${pIdx}_${Math.random().toString(36).slice(2, 7)}`,
+                            type: "card",
+                            cardId: item.cardId,
+                            person: p,
+                            date: item.date,
+                            cycle,
+                            amount: amt,
+                            note: item.note,
+                            splitGroupId,
+                            splitCount: count,
+                            createdAt: Date.now() + pIdx
+                        });
+                        totalSaved++;
+                    });
+                } else {
+                    state.transactions.push({
+                        id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                        type: "card",
+                        cardId: item.cardId,
+                        person: item.person,
+                        date: item.date,
+                        cycle,
+                        amount: item.amount,
+                        note: item.note,
+                        createdAt: Date.now()
+                    });
+                    totalSaved++;
+                }
             }
 
-            const count = parsedSmsItems.length;
             selectedCycle = lastCycle;
             parsedSmsItems = [];
             closeModal("smsImportModal");
             renderAll();
             await persistState();
-            showToast(`บันทึกจาก SMS สำเร็จ ${count} รายการ!`, "success");
+            showToast(`บันทึกจาก SMS / ภาพแจ้งเตือนสำเร็จ ${totalSaved} รายการ!`, "success");
         }
 
         // Card Alias
@@ -3038,8 +3613,249 @@
         }
 
         // =========================================================================
-        // 9. BACKUP / IMPORT / CLOUD SETTINGS
+        // 9. BACKUP / IMPORT / EXCEL CSV / GOOGLE SHEETS SYNC / CLOUD SETTINGS
         // =========================================================================
+        function exportExcelCsv() {
+            const headers = ["รอบบิล", "วันที่", "ประเภท", "บัตรเครดิต", "ชื่อบัตร", "ผู้รับผิดชอบ", "จำนวนเงิน", "งวดผ่อน", "รายละเอียด", "จ่ายธนาคารแล้ว"];
+            const rows = state.transactions
+                .slice()
+                .sort((a, b) => (a.cycle || "").localeCompare(b.cycle || "") || (a.date || "").localeCompare(b.date || ""))
+                .map(t => {
+                    const card = t.type === "card" ? getCardById(t.cardId) : null;
+                    const inst = (t.installmentCurrent && t.installmentTotal) ? `${t.installmentCurrent}/${t.installmentTotal}` : "";
+                    const bankPaid = (t.type === "card" && state.cardPaidStatus?.[`${t.cycle}__${t.cardId}`]) ? "จ่ายแล้ว" : "";
+                    return [
+                        t.cycle || "",
+                        t.date || "",
+                        t.type === "cash" ? "เงินสด" : "บัตรเครดิต",
+                        t.cardId || "",
+                        card ? card.name : "",
+                        t.person || "",
+                        Number(t.amount || 0).toFixed(2),
+                        inst,
+                        String(t.note || "").replace(/\r?\n/g, " "),
+                        bankPaid
+                    ];
+                });
+
+            const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+            const csvContent = "\uFEFF" + [headers, ...rows].map(r => r.map(csvEscape).join(",")).join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `mix-creditcard-${getTodayIso()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`ส่งออกไฟล์ Excel (.csv) เรียบร้อยแล้ว (${rows.length} รายการ)`, "success");
+        }
+
+        const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // 1. แผ่นงาน All_Transactions (อัปเดตทับไฟล์เดิมทุกครั้ง)
+    var txSheet = ss.getSheetByName("All_Transactions") || ss.insertSheet("All_Transactions");
+    txSheet.clearContents();
+    var txRows = [["รอบบิล", "วันที่", "ประเภท", "บัตรเครดิต", "ชื่อบัตร", "ผู้รับผิดชอบ", "จำนวนเงิน", "งวดผ่อน", "รายละเอียด", "จ่ายธนาคารแล้ว"]];
+    (payload.transactions || []).forEach(function(t) {
+      txRows.push([t.cycle, t.date, t.typeLabel, t.cardId, t.cardName, t.person, t.amount, t.installment, t.note, t.bankPaid]);
+    });
+    txSheet.getRange(1, 1, txRows.length, txRows[0].length).setValues(txRows);
+
+    // 2. แผ่นงาน Summary_By_Person (สรุปยอดรายคนของรอบบิลล่าสุด)
+    var pSheet = ss.getSheetByName("Summary_By_Person") || ss.insertSheet("Summary_By_Person");
+    pSheet.clearContents();
+    var pRows = [["รอบบิล", "ผู้รับผิดชอบ", "ยอดบัตรเครดิต", "ยอดเงินสด", "ยอดรวมสุทธิ", "สถานะโอนคืน"]];
+    (payload.personSummary || []).forEach(function(p) {
+      pRows.push([payload.selectedCycle, p.person, p.cardSum, p.cashSum, p.total, p.paid ? "จ่ายแล้ว" : "รอชำระ"]);
+    });
+    pSheet.getRange(1, 1, pRows.length, pRows[0].length).setValues(pRows);
+
+    // 3. แผ่นงาน Summary_By_Card (สรุปยอดแยกตามบัตร)
+    var cSheet = ss.getSheetByName("Summary_By_Card") || ss.insertSheet("Summary_By_Card");
+    cSheet.clearContents();
+    var cRows = [["รอบบิล", "บัตรเครดิต", "ชื่อบัตร", "วันสรุปยอด", "วันครบกำหนดจ่าย", "จำนวนรายการ", "ยอดรวม", "จ่ายธนาคารแล้ว"]];
+    (payload.cardSummary || []).forEach(function(c) {
+      cRows.push([payload.selectedCycle, c.cardId, c.cardName, c.cutoffDay, c.dueDay, c.count, c.total, c.bankPaid ? "จ่ายแล้ว" : "ยังไม่จ่าย"]);
+    });
+    cSheet.getRange(1, 1, cRows.length, cRows[0].length).setValues(cRows);
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, updatedAt: new Date().toISOString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+        function openGoogleSheetModal() {
+            const url = localStorage.getItem(GSHEET_URL_KEY) || "";
+            const autoEod = localStorage.getItem(GSHEET_AUTO_EOD_KEY) === "true";
+            const autoTime = localStorage.getItem(GSHEET_AUTO_TIME_KEY) || "21:00";
+            const lastSync = localStorage.getItem(GSHEET_LAST_SYNC_KEY) || "";
+
+            document.getElementById("gsheetWebhookInput").value = url;
+            document.getElementById("gsheetAutoEodCheckbox").checked = autoEod;
+            document.getElementById("gsheetAutoTimeInput").value = autoTime;
+            document.getElementById("appsScriptPreview").textContent = APPS_SCRIPT_TEMPLATE;
+
+            const banner = document.getElementById("gsheetStatusBanner");
+            if (url) {
+                banner.innerHTML = `<strong class="text-emerald-700">✓ เชื่อมต่อ Web App URL แล้ว</strong>${lastSync ? ` • อัปเดตล่าสุด: <strong>${escapeHtml(lastSync)}</strong>` : " • ยังไม่เคยกดอัปเดต"}`;
+            } else {
+                banner.innerHTML = `<strong class="text-amber-700">⚠ ยังไม่ได้ตั้งค่า Google Sheet URL</strong> — ทำตามขั้นตอนด้านล่างครั้งเดียวเพื่ออัปเดตทับไฟล์ Google Sheet เดิมได้ทุกวัน`;
+            }
+            openModal("googleSheetModal");
+        }
+
+        function saveGoogleSheetSettings() {
+            const url = (document.getElementById("gsheetWebhookInput")?.value || "").trim();
+            const autoEod = Boolean(document.getElementById("gsheetAutoEodCheckbox")?.checked);
+            const autoTime = document.getElementById("gsheetAutoTimeInput")?.value || "21:00";
+
+            localStorage.setItem(GSHEET_URL_KEY, url);
+            localStorage.setItem(GSHEET_AUTO_EOD_KEY, String(autoEod));
+            localStorage.setItem(GSHEET_AUTO_TIME_KEY, autoTime);
+
+            openGoogleSheetModal();
+            showToast("บันทึกการตั้งค่า Google Sheet เรียบร้อยแล้ว", "success");
+        }
+
+        function copyAppsScriptCode() {
+            const ta = document.createElement("textarea");
+            ta.value = APPS_SCRIPT_TEMPLATE;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand("copy");
+                showToast("คัดลอกโค้ด Apps Script เรียบร้อยแล้ว!", "success");
+            } catch (_) {
+                showToast("ไม่สามารถคัดลอกได้", "error");
+            }
+            document.body.removeChild(ta);
+        }
+
+        function buildGoogleSheetPayload() {
+            const cycleTxs = getTransactionsForSelectedCycle();
+            const people = sanitizePeopleList(state.people);
+
+            const transactions = state.transactions
+                .slice()
+                .sort((a, b) => (a.cycle || "").localeCompare(b.cycle || "") || (a.date || "").localeCompare(b.date || ""))
+                .map(t => {
+                    const card = t.type === "card" ? getCardById(t.cardId) : null;
+                    return {
+                        cycle: t.cycle || "",
+                        date: t.date || "",
+                        typeLabel: t.type === "cash" ? "เงินสด" : "บัตรเครดิต",
+                        cardId: t.cardId || "",
+                        cardName: card ? card.name : "",
+                        person: t.person || "",
+                        amount: Number(t.amount || 0),
+                        installment: (t.installmentCurrent && t.installmentTotal) ? `${t.installmentCurrent}/${t.installmentTotal}` : "",
+                        note: t.note || "",
+                        bankPaid: (t.type === "card" && state.cardPaidStatus?.[`${t.cycle}__${t.cardId}`]) ? "จ่ายแล้ว" : ""
+                    };
+                });
+
+            const personSummary = people.map(person => {
+                const items = cycleTxs.filter(t => t.person === person);
+                const cardSum = items.filter(t => t.type === "card").reduce((s, t) => s + t.amount, 0);
+                const cashSum = items.filter(t => t.type === "cash").reduce((s, t) => s + t.amount, 0);
+                return {
+                    person,
+                    cardSum: Math.round(cardSum * 100) / 100,
+                    cashSum: Math.round(cashSum * 100) / 100,
+                    total: Math.round((cardSum + cashSum) * 100) / 100,
+                    paid: Boolean(state.paidStatus?.[`${selectedCycle}__${person}`])
+                };
+            });
+
+            const cardSummary = MASTER_CARDS.map(card => {
+                const items = cycleTxs.filter(t => t.type === "card" && normalizeCardId(t.cardId) === card.id);
+                const total = items.reduce((s, t) => s + t.amount, 0);
+                return {
+                    cardId: card.id,
+                    cardName: card.name,
+                    cutoffDay: card.cutoffDay,
+                    dueDay: card.dueDay,
+                    count: items.length,
+                    total: Math.round(total * 100) / 100,
+                    bankPaid: Boolean(state.cardPaidStatus?.[`${selectedCycle}__${card.id}`])
+                };
+            });
+
+            return {
+                app: "Mix creditcard",
+                selectedCycle,
+                exportedAt: new Date().toISOString(),
+                transactions,
+                personSummary,
+                cardSummary
+            };
+        }
+
+        async function syncToGoogleSheet(isSilentAuto = false) {
+            const url = (document.getElementById("gsheetWebhookInput")?.value || localStorage.getItem(GSHEET_URL_KEY) || "").trim();
+            if (!url) {
+                if (!isSilentAuto) showToast("กรุณาวางลิงก์ Google Apps Script Web App URL ก่อน", "error");
+                return;
+            }
+            localStorage.setItem(GSHEET_URL_KEY, url);
+
+            const btn = document.getElementById("gsheetSyncNowBtn");
+            if (btn && !isSilentAuto) {
+                btn.disabled = true;
+                btn.textContent = "กำลังส่งข้อมูลลง Google Sheet...";
+            }
+
+            try {
+                const payload = buildGoogleSheetPayload();
+                await fetch(url, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify(payload)
+                });
+                const nowStr = `${getTodayIso()} ${new Date().toTimeString().slice(0, 5)}`;
+                localStorage.setItem(GSHEET_LAST_SYNC_KEY, nowStr);
+                if (!isSilentAuto) {
+                    openGoogleSheetModal();
+                    showToast("อัปเดตข้อมูลลงไฟล์ Google Sheet เดิมเรียบร้อยแล้ว!", "success");
+                } else {
+                    showToast("อัปเดต Google Sheet ประจำสิ้นวันอัตโนมัติแล้ว ✓", "success");
+                }
+            } catch (err) {
+                if (!isSilentAuto) showToast("ส่งข้อมูลไม่สำเร็จ: " + (err.message || "Error"), "error");
+            } finally {
+                if (btn && !isSilentAuto) {
+                    btn.disabled = false;
+                    btn.textContent = "อัปเดตลง Google Sheet ทันที (ทับไฟล์เดิม)";
+                }
+            }
+        }
+
+        function checkAutoEndOfDayGoogleSheetSync() {
+            const url = (localStorage.getItem(GSHEET_URL_KEY) || "").trim();
+            const autoEod = localStorage.getItem(GSHEET_AUTO_EOD_KEY) === "true";
+            if (!url || !autoEod) return;
+
+            const autoTime = localStorage.getItem(GSHEET_AUTO_TIME_KEY) || "21:00";
+            const [targetH, targetM] = autoTime.split(":").map(Number);
+            const now = new Date();
+            const isPastTarget = (now.getHours() > targetH) || (now.getHours() === targetH && now.getMinutes() >= targetM);
+            const today = getTodayIso();
+            const lastSync = localStorage.getItem(GSHEET_LAST_SYNC_KEY) || "";
+
+            if (isPastTarget && !lastSync.startsWith(today)) {
+                syncToGoogleSheet(true);
+            }
+        }
+
         function exportBackupJson() {
             const payload = {
                 app: "Mix creditcard",
@@ -3134,20 +3950,29 @@
             currentTab = tabNum;
             const p1 = document.getElementById("page1Section");
             const p2 = document.getElementById("page2Section");
+            const p3 = document.getElementById("page3Section");
             const b1 = document.getElementById("tabBtnPage1");
             const b2 = document.getElementById("tabBtnPage2");
+            const b3 = document.getElementById("tabBtnPage3");
 
-            if (tabNum === 1) {
-                p1.classList.remove("hidden");
-                p2.classList.add("hidden");
-                b1.className = "flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-indigo-700 shadow-xs transition cursor-pointer";
-                b2.className = "flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-            } else {
-                p1.classList.add("hidden");
-                p2.classList.remove("hidden");
-                b2.className = "flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-indigo-700 shadow-xs transition cursor-pointer";
-                b1.className = "flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-            }
+            const activeCls = "flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-xs transition cursor-pointer";
+            const idleCls = "flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+
+            p1?.classList.toggle("hidden", tabNum !== 1);
+            p2?.classList.toggle("hidden", tabNum !== 2);
+            p3?.classList.toggle("hidden", tabNum !== 3);
+
+            if (b1) b1.className = tabNum === 1 ? activeCls : idleCls;
+            if (b2) b2.className = tabNum === 2 ? activeCls : idleCls;
+            if (b3) b3.className = tabNum === 3 ? activeCls : idleCls;
+
+            if (tabNum === 3) renderPage3();
+        }
+
+        function selectCycleAndGoPage1(cycle) {
+            selectedCycle = cycle;
+            switchTab(1);
+            renderAll();
         }
 
         function selectBankFilter(bank) {
@@ -3190,7 +4015,11 @@
         // Expose functions to inline HTML event handlers
         Object.assign(window, {
             switchTab,
+            selectCycleAndGoPage1,
             selectBankFilter,
+            setCardViewMode,
+            openCardDetailModal,
+            toggleCardBankPaid,
             changeCycleMonth,
             onCycleSelectChange,
             renderPage1,
@@ -3205,6 +4034,8 @@
             updateInstallmentPreview,
             toggleSplitPeople,
             toggleSplitPersonChip,
+            applyQuickSplitPreset,
+            clearSplitSelection,
             setSplitMode,
             updateSplitCustomAmount,
             updateSplitPreview,
@@ -3222,6 +4053,11 @@
             resetPeopleOrderToDefault,
             togglePersonPaid,
             copyPersonSummaryForLine,
+            exportExcelCsv,
+            openGoogleSheetModal,
+            saveGoogleSheetSettings,
+            copyAppsScriptCode,
+            syncToGoogleSheet,
             exportBackupJson,
             importBackupJson,
             openCloudModal,
@@ -3230,6 +4066,9 @@
             openSmsImportModal,
             pasteSmsFromClipboard,
             parseSmsImportTextarea,
+            toggleSmsItemSplit,
+            toggleSmsItemSplitPerson,
+            applySmsItemQuickSplit,
             updateParsedSmsField,
             removeParsedSmsItem,
             saveAllParsedSms,
@@ -3244,6 +4083,10 @@
         loadLocalState();
         renderAll();
         initFirebaseLiveSync();
+
+        // ตรวจสอบการอัปเดตลง Google Sheet อัตโนมัติประจำสิ้นวัน (เช็กตอนเปิดเว็บและทุก 15 นาที)
+        setTimeout(checkAutoEndOfDayGoogleSheetSync, 3500);
+        setInterval(checkAutoEndOfDayGoogleSheetSync, 15 * 60 * 1000);
 
         // รองรับการเปิดผ่าน iPhone Shortcuts / ลิงก์อัตโนมัติ เช่น ?sms=...&person=MIX
         const urlParams = new URLSearchParams(window.location.search);
