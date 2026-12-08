@@ -2001,7 +2001,7 @@
                 const cashSum = items.filter(t => t.type === "cash").reduce((s, t) => s + t.amount, 0);
                 const total = cardSum + cashSum;
                 const isPaid = Boolean(state.paidStatus?.[`${selectedCycle}__${person}`]);
-                const safePersonArg = escapeHtml(person).replace(/'/g, "\\'");
+                const safePersonAttr = escapeHtml(person);
 
                 const itemsHtml = items.length === 0
                     ? `<div class="py-4 text-center text-xs text-slate-400">ไม่มีรายการในรอบบิลนี้</div>`
@@ -2045,7 +2045,7 @@
                                         <div class="text-[11px] text-slate-400">บัตร ${formatBaht(cardSum)} • เงินสด ${formatBaht(cashSum)}</div>
                                     </div>
                                 </div>
-                                <button type="button" onclick="togglePersonPaid('${safePersonArg}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${isPaid ? "bg-emerald-600 text-white border-emerald-600" : "bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200"}">
+                                <button type="button" data-person="${safePersonAttr}" onclick="togglePersonPaid(this.dataset.person)" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${isPaid ? "bg-emerald-600 text-white border-emerald-600" : "bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200"}">
                                     ${isPaid ? "จ่ายแล้ว ✓" : "รอชำระ"}
                                 </button>
                             </div>
@@ -2061,7 +2061,7 @@
                         </div>
 
                         <div class="pt-2 border-t border-slate-100">
-                            <button type="button" onclick="copyPersonSummaryForLine('${safePersonArg}')" class="w-full py-2 rounded-xl bg-slate-50 hover:bg-emerald-600 text-slate-700 hover:text-white text-xs font-bold border border-slate-200 hover:border-emerald-600 transition cursor-pointer">
+                            <button type="button" data-person="${safePersonAttr}" onclick="copyPersonSummaryForLine(this.dataset.person)" class="w-full py-2 rounded-xl bg-slate-50 hover:bg-emerald-600 text-slate-700 hover:text-white text-xs font-bold border border-slate-200 hover:border-emerald-600 transition cursor-pointer">
                                 คัดลอกสรุปส่ง LINE
                             </button>
                         </div>
@@ -3571,7 +3571,7 @@
             await persistState();
         }
 
-        function copyPersonSummaryForLine(person) {
+        async function copyPersonSummaryForLine(person) {
             const items = getTransactionsForSelectedCycle().filter(t => t.person === person);
             const total = items.reduce((s, t) => s + t.amount, 0);
 
@@ -3587,7 +3587,8 @@
                     const card = t.type === "card" ? getCardById(t.cardId) : null;
                     const src = t.type === "cash" ? "เงินสด" : (card ? `${card.id} ${card.name}` : t.cardId);
                     const instTag = (t.installmentCurrent && t.installmentTotal) ? ` [ผ่อน ${t.installmentCurrent}/${t.installmentTotal}]` : "";
-                    lines.push(`${i + 1}. [${formatThaiDateShort(t.date)}] ${src}${instTag}`);
+                    const splitTag = (t.splitCount && t.splitCount > 1) ? ` [หาร ${t.splitCount} คน]` : "";
+                    lines.push(`${i + 1}. [${formatThaiDateShort(t.date)}] ${src}${instTag}${splitTag}`);
                     if (t.note) lines.push(`   • ${t.note}`);
                     lines.push(`   = ${formatBaht(t.amount)}`);
                 });
@@ -3597,17 +3598,35 @@
             lines.push(`💰 ยอดรวมสุทธิ: ${formatBaht(total)}`);
 
             const text = lines.join("\n");
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                    showToast(`คัดลอกสรุปยอดของ ${person} สำหรับส่ง LINE แล้ว ✓`, "success");
+                    return;
+                }
+            } catch (_) {}
+
             const ta = document.createElement("textarea");
             ta.value = text;
+            ta.setAttribute("readonly", "");
             ta.style.position = "fixed";
+            ta.style.top = "0";
+            ta.style.left = "0";
             ta.style.opacity = "0";
             document.body.appendChild(ta);
+            ta.focus();
             ta.select();
+            ta.setSelectionRange(0, ta.value.length);
             try {
-                document.execCommand("copy");
-                showToast(`คัดลอกสรุปยอดของ ${person} สำหรับส่ง LINE แล้ว`, "success");
+                const ok = document.execCommand("copy");
+                if (ok) {
+                    showToast(`คัดลอกสรุปยอดของ ${person} สำหรับส่ง LINE แล้ว ✓`, "success");
+                } else {
+                    throw new Error("copy failed");
+                }
             } catch (e) {
-                showToast("ไม่สามารถคัดลอกได้", "error");
+                showToast("ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาลองใหม่อีกครั้ง", "error");
             }
             document.body.removeChild(ta);
         }
