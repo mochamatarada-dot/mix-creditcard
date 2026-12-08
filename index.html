@@ -149,7 +149,7 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                     </svg>
-                    <span>วาง SMS บัตรเครดิต</span>
+                    <span>วาง SMS / ภาพแจ้งเตือน</span>
                 </button>
                 <button type="button" onclick="openAddTransactionModal('card')" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-indigo-200 transition cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -371,13 +371,53 @@
 
                     <!-- Person & Date Row -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-                        <div class="space-y-1.5">
+                        <div id="txSinglePersonGroup" class="space-y-1.5">
                             <label for="txPersonSelect" class="block text-xs font-bold text-slate-700">ผู้รับผิดชอบ</label>
                             <select id="txPersonSelect" required class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"></select>
                         </div>
                         <div class="space-y-1.5">
                             <label for="txDateInput" class="block text-xs font-bold text-slate-700">วันที่ทำรายการ</label>
                             <input type="date" id="txDateInput" required onchange="updateAutoCyclePreview()" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Split Expense Among Multiple People Section -->
+                    <div id="txSplitSection" class="w-full rounded-2xl bg-sky-50/70 border border-sky-200/90 p-3.5 space-y-3">
+                        <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                            <div class="flex items-center gap-2.5">
+                                <input type="checkbox" id="txIsSplit" onchange="toggleSplitPeople()" class="w-4 h-4 accent-sky-600 rounded">
+                                <div>
+                                    <div class="text-xs font-bold text-sky-950">แบ่งจ่ายหลายคน (หารบิลมากกว่า 1 คน)</div>
+                                    <div class="text-[11px] text-sky-700">เลือกได้ทั้งหารเท่ากันอัตโนมัติ หรือระบุยอดแต่ละคนเอง</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800 text-[10px] font-extrabold shrink-0">Split</span>
+                        </label>
+
+                        <div id="txSplitFields" class="hidden space-y-3 pt-2.5 border-t border-sky-200/80">
+                            <!-- Split Mode Toggle -->
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" id="splitModeEqualBtn" onclick="setSplitMode('equal')" class="py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer">
+                                    หารเท่ากันอัตโนมัติ
+                                </button>
+                                <button type="button" id="splitModeCustomBtn" onclick="setSplitMode('custom')" class="py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer">
+                                    กำหนดยอดแต่ละคนเอง
+                                </button>
+                            </div>
+
+                            <!-- Select People Pills -->
+                            <div class="space-y-1.5">
+                                <div class="text-[11px] font-bold text-sky-950">แตะเพื่อเลือกคนร่วมจ่าย (อย่างน้อย 2 คน):</div>
+                                <div id="txSplitPeopleChips" class="flex flex-wrap gap-1.5"></div>
+                            </div>
+
+                            <!-- Custom Amounts Inputs (Visible in custom mode) -->
+                            <div id="txSplitCustomList" class="hidden space-y-2"></div>
+
+                            <!-- Live Split Summary -->
+                            <div id="txSplitPreview" class="p-3 rounded-xl bg-white border border-sky-200/90 text-xs text-slate-700 space-y-1">
+                                เลือกผู้รับผิดชอบอย่างน้อย 2 คนเพื่อคำนวณยอดแบ่งจ่าย
+                            </div>
                         </div>
                     </div>
 
@@ -390,7 +430,7 @@
                     <!-- Amount -->
                     <div class="w-full space-y-1.5">
                         <label id="txAmountLabel" for="txAmountInput" class="block text-xs font-bold text-slate-700">จำนวนเงิน (บาท)</label>
-                        <input type="number" id="txAmountInput" step="0.01" min="0.01" required oninput="updateInstallmentPreview()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-base font-bold text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none">
+                        <input type="number" id="txAmountInput" step="0.01" min="0.01" required oninput="updateInstallmentPreview(); updateSplitPreview();" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-base font-bold text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none">
                     </div>
 
                     <!-- Installment Section (Card Mode Only) -->
@@ -556,13 +596,13 @@
                         <textarea id="firebaseConfigTextarea" rows="7" class="w-full p-3 rounded-2xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 focus:bg-white focus:border-indigo-500 outline-none"></textarea>
                     </div>
 
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-                        <button type="button" onclick="resetFirebaseConfigToDefault()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
-                            ใช้ค่า mix-creditcard เริ่มต้น
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                        <button type="button" onclick="resetFirebaseConfigToDefault()" class="text-xs font-semibold text-slate-500 hover:text-indigo-600 cursor-pointer">
+                            คืนค่าเริ่มต้น (mix-creditcard)
                         </button>
-                        <div class="flex gap-2">
-                            <button type="button" onclick="closeModal('cloudModal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer">ปิด</button>
-                            <button type="button" onclick="saveCustomFirebaseConfig()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">บันทึกและเชื่อมต่อ</button>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="closeModal('cloudModal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">ยกเลิก</button>
+                            <button type="button" onclick="saveCustomFirebaseConfig()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">บันทึกและเชื่อมต่อ</button>
                         </div>
                     </div>
                 </div>
@@ -570,30 +610,32 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL 5: CONFIRM DELETE (SUPPORTS INSTALLMENT SERIES) ==================== -->
+    <!-- ==================== MODAL 5: CONFIRM DELETE MODAL ==================== -->
     <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
-        <div class="min-h-full flex items-center justify-center p-4">
-            <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-sm p-5 animate-fade-up text-center space-y-4">
-                <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <polyline points="3 6 5 6 21 6"></polyline>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                    </svg>
+        <div class="min-h-full flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-sm p-5 sm:p-6 animate-fade-up space-y-4">
+                <div class="space-y-1.5">
+                    <h3 id="confirmTitle" class="text-base font-bold text-slate-900">ยืนยันการลบรายการ</h3>
+                    <p id="confirmMessage" class="text-xs text-slate-600 leading-relaxed"></p>
                 </div>
-                <div>
-                    <h3 id="confirmTitle" class="text-base font-bold text-slate-900">ยืนยันการลบ</h3>
-                    <p id="confirmMessage" class="text-xs text-slate-500 mt-1">คุณต้องการลบรายการนี้ใช่หรือไม่?</p>
-                </div>
-                <div class="flex flex-col gap-2">
-                    <button type="button" id="confirmActionBtn" class="w-full py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">ยืนยันลบ</button>
-                    <button type="button" id="confirmSecondaryBtn" class="hidden w-full py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">ลบทุกงวดที่เหลือ</button>
-                    <button type="button" onclick="closeModal('confirmModal')" class="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">ยกเลิก</button>
+                <div class="flex flex-col gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" id="confirmSecondaryBtn" class="hidden w-full py-2.5 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer">
+                        ลบทุกงวดที่เหลือ
+                    </button>
+                    <div class="flex items-center justify-end gap-2">
+                        <button type="button" onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                            ยกเลิก
+                        </button>
+                        <button type="button" id="confirmActionBtn" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                            ยืนยันลบ
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ==================== MODAL 6: QUICK SMS IMPORT (1 OR MULTIPLE SMS) ==================== -->
+    <!-- ==================== MODAL 6: QUICK SMS IMPORT (1 OR MULTIPLE SMS + MESSAGE IMAGE OCR) ==================== -->
     <div id="smsImportModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
         <div class="min-h-full flex items-center justify-center p-3 sm:p-4">
             <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl p-5 sm:p-6 animate-fade-up space-y-4">
@@ -605,13 +647,50 @@
                             </svg>
                         </span>
                         <div>
-                            <h3 class="text-base sm:text-lg font-bold text-slate-900">นำเข้ารายการจากข้อความ SMS บัตรเครดิต</h3>
-                            <p class="text-xs text-slate-500">วางข้อความแจ้งเตือน 1 ข้อความ หรือหลายข้อความ (บรรทัดละ 1 รายการ) เพื่อบันทึกเข้าระบบทันที</p>
+                            <h3 class="text-base sm:text-lg font-bold text-slate-900">นำเข้าจาก SMS / ภาพแจ้งเตือนบัตรเครดิต</h3>
+                            <p class="text-xs text-slate-500">วางข้อความ SMS หรืออัปโหลดภาพแคปหน้าจอ Message แจ้งเตือนจากแอปธนาคารได้ทันที</p>
                         </div>
                     </div>
                     <button type="button" onclick="closeModal('smsImportModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
+                </div>
+
+                <!-- Upload Message Screenshot Box -->
+                <div class="bg-violet-50/80 border border-violet-200 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                    <polyline points="21 15 16 10 5 21"></polyline>
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-violet-950">อ่านจากภาพแคปหน้าจอ Message / แอปบัตร (Tesseract OCR)</div>
+                                <div class="text-[11px] text-violet-700">รองรับหน้าจอแจ้งเตือน เช่น UCHOOSE, The 1, UOB, K PLUS, SMS</div>
+                            </div>
+                        </div>
+                        <button type="button" id="smsImageUploadBtn" onclick="triggerSmsImagePicker()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs transition shrink-0 cursor-pointer">
+                            อัปโหลดภาพ Message
+                        </button>
+                        <input type="file" id="smsImageFileInput" accept="image/*" class="hidden" onchange="handleSmsImageUpload(event)">
+                    </div>
+
+                    <div id="smsOcrStatusBox" class="hidden space-y-2 pt-2 border-t border-violet-200/70">
+                        <div class="flex items-center justify-between text-[11px] font-semibold text-violet-900">
+                            <span id="smsOcrStatusText">กำลังอ่านภาพแจ้งเตือน...</span>
+                            <span id="smsOcrPercent">0%</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-violet-200 rounded-full overflow-hidden">
+                            <div id="smsOcrProgressBar" class="h-full bg-violet-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+                        </div>
+                        <div id="smsOcrThumbWrap" class="hidden flex items-center gap-3 pt-1">
+                            <img id="smsOcrThumbImg" src="" alt="ตัวอย่างภาพ Message" class="w-12 h-16 object-cover rounded-xl border border-violet-200 bg-white shrink-0">
+                            <div class="text-[11px] text-violet-800">สแกนข้อความจากภาพเรียบร้อยแล้ว สามารถตรวจสอบหรือแก้ไขในช่องด้านล่างก่อนกดบันทึกได้</div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Default Person + Date Override -->
@@ -806,6 +885,91 @@
             UOB: "bg-indigo-100 text-indigo-800 border-indigo-200"
         };
 
+        // ไอคอนสัญลักษณ์เฉพาะประจำบัตรทั้ง 32 ใบ (สีโทนบัตร + สัญลักษณ์แตกต่างกันทุกใบ)
+        const CARD_ICON_STYLES = {
+            "AEON-1207": { bg: "from-fuchsia-500 to-emerald-500", symbol: "heart" },
+            "AEON-1808": { bg: "from-orange-500 to-fuchsia-600", symbol: "rabbit" },
+            "AEON-2109": { bg: "from-purple-600 to-fuchsia-500", symbol: "star" },
+
+            "BBL-1118": { bg: "from-blue-700 to-cyan-500", symbol: "globe" },
+            "BBL-4124": { bg: "from-red-600 to-blue-700", symbol: "plane" },
+            "BBL-9116": { bg: "from-blue-800 to-indigo-500", symbol: "bag" },
+
+            "ICBC-1630": { bg: "from-red-700 to-amber-500", symbol: "compass" },
+            "ICBC-2971": { bg: "from-rose-600 to-purple-700", symbol: "moon" },
+            "ICBC-2989": { bg: "from-rose-700 to-orange-500", symbol: "sparkle" },
+
+            "KBANK-3312": { bg: "from-green-500 to-emerald-600", symbol: "chat" },
+            "KBANK-4004": { bg: "from-orange-500 to-emerald-600", symbol: "cart" },
+            "KBANK-5521": { bg: "from-slate-700 to-emerald-600", symbol: "shield" },
+            "KBANK-7174": { bg: "from-emerald-600 to-teal-500", symbol: "flame" },
+
+            "KRUNGSRI-1489": { bg: "from-blue-600 to-amber-500", symbol: "award" },
+            "KRUNGSRI-2342": { bg: "from-pink-500 to-amber-400", symbol: "gem" },
+            "KRUNGSRI-5388": { bg: "from-red-600 to-rose-700", symbol: "t1" },
+            "KRUNGSRI-6129": { bg: "from-sky-600 to-amber-500", symbol: "home" },
+            "KRUNGSRI-6841": { bg: "from-amber-500 to-yellow-600", symbol: "wave" },
+            "KRUNGSRI-8017": { bg: "from-amber-600 to-emerald-600", symbol: "rings" },
+            "KRUNGSRI-8826": { bg: "from-amber-500 to-orange-600", symbol: "bolt" },
+
+            "KTC-1107": { bg: "from-rose-600 to-sky-600", symbol: "rings" },
+            "KTC-2438": { bg: "from-red-600 to-amber-500", symbol: "circles" },
+            "KTC-8095": { bg: "from-red-600 to-teal-500", symbol: "cross" },
+
+            "TTB-1288": { bg: "from-sky-500 to-blue-600", symbol: "bulb" },
+            "TTB-8334": { bg: "from-cyan-500 to-orange-500", symbol: "bolt" },
+            "TTB-9993": { bg: "from-slate-800 to-sky-600", symbol: "diamond" },
+
+            "UOB-0679": { bg: "from-indigo-700 to-sky-600", symbol: "globe" },
+            "UOB-4880": { bg: "from-slate-900 to-indigo-700", symbol: "crown" },
+            "UOB-4889": { bg: "from-blue-800 to-violet-600", symbol: "plane" },
+            "UOB-5923": { bg: "from-indigo-500 to-teal-500", symbol: "leaf" },
+            "UOB-6474": { bg: "from-indigo-600 to-pink-500", symbol: "bag" },
+            "UOB-7589": { bg: "from-blue-900 to-amber-500", symbol: "star" }
+        };
+
+        function getCardIconSvg(card) {
+            const cfg = CARD_ICON_STYLES[card.id] || { bg: "from-slate-700 to-slate-900", symbol: "wave" };
+            const icons = {
+                heart: `<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>`,
+                rabbit: `<path d="M9 11V4a2 2 0 0 1 4 0v7"/><path d="M15 11V5a2 2 0 0 1 4 0v7"/><circle cx="12" cy="15" r="5"/>`,
+                star: `<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>`,
+                globe: `<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>`,
+                plane: `<path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>`,
+                bag: `<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>`,
+                compass: `<circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>`,
+                moon: `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>`,
+                sparkle: `<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>`,
+                chat: `<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>`,
+                cart: `<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>`,
+                shield: `<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>`,
+                flame: `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>`,
+                award: `<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>`,
+                gem: `<polygon points="6 3 18 3 22 9 12 22 2 9 6 3"/><line x1="2" y1="9" x2="22" y2="9"/>`,
+                t1: `<text x="12" y="16" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor" stroke="none">T1</text>`,
+                home: `<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>`,
+                wave: `<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>`,
+                rings: `<circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/><circle cx="12" cy="12" r="4"/>`,
+                bolt: `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`,
+                circles: `<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>`,
+                cross: `<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>`,
+                bulb: `<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z"/>`,
+                diamond: `<polygon points="12 2 22 12 12 22 2 12 12 2"/>`,
+                crown: `<path d="M2 18h20l-2-11-5 4-3-6-3 6-5-4-2 11z"/>`,
+                leaf: `<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>`
+            };
+            const path = icons[cfg.symbol] || icons.wave;
+            return `
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br ${cfg.bg} text-white flex flex-col items-center justify-center shadow-sm shrink-0 relative overflow-hidden">
+                    <div class="absolute -right-2 -top-2 w-6 h-6 rounded-full bg-white/15"></div>
+                    <svg class="w-5 h-5 relative z-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        ${path}
+                    </svg>
+                    <span class="text-[8px] font-extrabold tracking-tight leading-none mt-0.5 opacity-95 relative z-10">${card.last4}</span>
+                </div>
+            `;
+        }
+
         const THAI_MONTHS_FULL = [
             "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
             "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
@@ -830,12 +994,16 @@
         let selectedBankFilter = "ALL";
         let currentTab = 1;
         let currentTxMode = "card";
+        let splitMode = "equal"; // "equal" | "custom"
+        let selectedSplitPeople = [];
+        let splitCustomAmounts = {};
 
         let fbApp = null;
         let fbDb = null;
         let fbUnsubscribe = null;
         let isCloudConnected = false;
         let lastCloudError = "";
+        let isUsingFallbackState = false;
 
         // =========================================================================
         // 3. FORMATTERS & HELPERS
@@ -1001,6 +1169,8 @@
                     record.installmentCurrent = t.installmentCurrent;
                     record.installmentTotal = t.installmentTotal;
                 }
+                if (t.splitGroupId) record.splitGroupId = String(t.splitGroupId);
+                if (Number.isInteger(t.splitCount) && t.splitCount > 1) record.splitCount = t.splitCount;
                 return record;
             }).filter(t => t.amount > 0);
 
@@ -1024,7 +1194,8 @@
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (parsed && Array.isArray(parsed.transactions) && parsed.transactions.length > 0 && (parsed.updatedAt || 0) >= INITIAL_BACKUP_STATE.updatedAt) {
+                    if (parsed && Array.isArray(parsed.transactions)) {
+                        isUsingFallbackState = false;
                         applyIncomingState(parsed, true);
                         return;
                     }
@@ -1032,10 +1203,13 @@
             } catch (e) {
                 console.warn("localStorage load warning:", e);
             }
-            applyIncomingState(INITIAL_BACKUP_STATE, true);
+            // ใช้ข้อมูลสำรองเฉพาะกรณีเปิดบนเครื่องใหม่ที่ยังไม่มีข้อมูลในเครื่องเลยเท่านั้น
+            isUsingFallbackState = true;
+            applyIncomingState({ ...INITIAL_BACKUP_STATE, updatedAt: 1 }, true);
         }
 
         async function persistState() {
+            isUsingFallbackState = false;
             state.updatedAt = Date.now();
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1120,13 +1294,14 @@
 
                     if (snap.exists()) {
                         const cloudData = snap.data();
-                        if ((cloudData.updatedAt || 0) > (state.updatedAt || 0)) {
+                        if (isUsingFallbackState || (cloudData.updatedAt || 0) > (state.updatedAt || 0)) {
+                            isUsingFallbackState = false;
                             applyIncomingState(cloudData, true);
                             renderAll();
-                        } else if ((state.updatedAt || 0) > (cloudData.updatedAt || 0)) {
+                        } else if (!isUsingFallbackState && (state.updatedAt || 0) > (cloudData.updatedAt || 0)) {
                             setDoc(docRef, state).catch(() => {});
                         }
-                    } else if (state.transactions.length > 0 || state.updatedAt > 0) {
+                    } else if (!isUsingFallbackState && (state.transactions.length > 0 || state.updatedAt > 0)) {
                         setDoc(docRef, state).catch(() => {});
                     }
                 }, (err) => {
@@ -1202,10 +1377,14 @@
         }
 
         function renderInstallmentBadge(t) {
+            let badges = "";
             if (t.installmentCurrent && t.installmentTotal) {
-                return `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold">ผ่อน ${t.installmentCurrent}/${t.installmentTotal}</span>`;
+                badges += `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold">ผ่อน ${t.installmentCurrent}/${t.installmentTotal}</span>`;
             }
-            return "";
+            if (t.splitCount && t.splitCount > 1) {
+                badges += `<span class="px-1.5 py-0.5 rounded-md bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-extrabold">หาร ${t.splitCount} คน</span>`;
+            }
+            return badges;
         }
 
         function renderPage1() {
@@ -1286,15 +1465,18 @@
                 return `
                     <article class="bg-white rounded-3xl border ${hasAmount ? "border-indigo-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between gap-3">
                         <div class="space-y-3">
-                            <!-- Card Header -->
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0 space-y-1">
-                                    <div class="flex items-center flex-wrap gap-1.5">
-                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${bankBadgeClass}">${card.bank}</span>
-                                        <span class="text-sm font-extrabold text-slate-900">${card.id}</span>
+                            <!-- Card Header with Distinct Card Icon -->
+                            <div class="flex items-start justify-between gap-2.5">
+                                <div class="flex items-start gap-3 min-w-0">
+                                    ${getCardIconSvg(card)}
+                                    <div class="min-w-0 space-y-0.5">
+                                        <div class="flex items-center flex-wrap gap-1.5">
+                                            <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${bankBadgeClass}">${card.bank}</span>
+                                            <span class="text-sm font-extrabold text-slate-900">${card.id}</span>
+                                        </div>
+                                        <div class="text-xs font-semibold text-slate-700">${card.name}${alias ? ` <span class="text-indigo-600 font-bold">• ${escapeHtml(alias)}</span>` : ""}</div>
+                                        <div class="text-[11px] text-slate-400">สรุปยอดวันที่ ${card.cutoffDay} • วันจ่ายวันที่ ${card.dueDay}</div>
                                     </div>
-                                    <div class="text-xs font-semibold text-slate-600">${card.name}${alias ? ` <span class="text-indigo-600 font-bold">• ${escapeHtml(alias)}</span>` : ""}</div>
-                                    <div class="text-[11px] text-slate-400">สรุปยอดวันที่ ${card.cutoffDay} • วันจ่ายวันที่ ${card.dueDay}</div>
                                 </div>
                                 <button type="button" onclick="openAliasModal('${card.id}')" class="p-1.5 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 border border-slate-200/70 transition shrink-0 cursor-pointer" title="ตั้งชื่อเล่นบัตร">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
@@ -1424,7 +1606,7 @@
         }
 
         // =========================================================================
-        // 6. TESSERACT.JS V5 SLIP OCR (3-PART PIPELINE — IMPROVED THAI READABILITY)
+        // 6. TESSERACT.JS V5 SLIP OCR (PREPROCESS + THAI CLEANER + SMART PARSER)
         // =========================================================================
         function triggerSlipPicker() {
             const input = document.getElementById("slipFileInput");
@@ -1434,214 +1616,216 @@
             }
         }
 
-        function cleanThaiOcrLine(line) {
-            if (!line) return "";
-            let s = String(line)
-                .replace(/[\u200B-\u200D\uFEFF]/g, "")
-                .replace(/[|¦]/g, " ")
-                .replace(/\s+/g, " ")
-                .trim();
-
-            for (let i = 0; i < 2; i++) {
-                s = s.replace(/([\u0E00-\u0E7F])\s+([\u0E31\u0E34-\u0E3A\u0E47-\u0E4E])/g, "$1$2");
-                s = s.replace(/([\u0E00-\u0E7F])\s+([\u0E00-\u0E7F])(?=\s+[\u0E00-\u0E7F]|$)/g, "$1$2");
-                s = s.replace(/([\u0E00-\u0E7F]{1,2})\s+([\u0E00-\u0E7F]{1,2})/g, "$1$2");
-            }
-            s = s.replace(/([\u0E00-\u0E7F])\s*\.\s*([\u0E00-\u0E7F])\s*\./g, "$1.$2.");
-            s = s.replace(/(\d)\s*,\s*(\d{3})/g, "$1,$2");
-            s = s.replace(/(\d)\s*\.\s*(\d{2})\b/g, "$1.$2");
-            return s.trim();
-        }
-
         function preprocessSlipForTesseract(file) {
             return new Promise((resolve, reject) => {
-                const img = new Image();
                 const reader = new FileReader();
-                reader.onload = (e) => {
-                    const dataUrl = e.target.result;
+                reader.onerror = () => reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้"));
+                reader.onload = () => {
+                    const dataUrl = reader.result;
+                    const img = new Image();
+                    img.onerror = () => reject(new Error("ไม่สามารถโหลดรูปภาพได้"));
                     img.onload = () => {
-                        const maxWidth = 1500;
-                        const minWidth = 1000;
-                        let targetW = img.width;
-                        let targetH = img.height;
-
-                        if (targetW > maxWidth) {
-                            targetH = Math.round((targetH * maxWidth) / targetW);
-                            targetW = maxWidth;
-                        } else if (targetW < minWidth) {
-                            targetH = Math.round((targetH * minWidth) / targetW);
-                            targetW = minWidth;
-                        }
+                        const maxWidth = 1400;
+                        const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
+                        const w = Math.max(1, Math.round(img.width * scale));
+                        const h = Math.max(1, Math.round(img.height * scale));
 
                         const canvas = document.createElement("canvas");
-                        canvas.width = targetW;
-                        canvas.height = targetH;
+                        canvas.width = w;
+                        canvas.height = h;
                         const ctx = canvas.getContext("2d");
-                        ctx.fillStyle = "#ffffff";
-                        ctx.fillRect(0, 0, targetW, targetH);
-                        ctx.drawImage(img, 0, 0, targetW, targetH);
+                        ctx.drawImage(img, 0, 0, w, h);
 
-                        const imgData = ctx.getImageData(0, 0, targetW, targetH);
+                        const imgData = ctx.getImageData(0, 0, w, h);
                         const d = imgData.data;
 
-                        let totalLum = 0;
-                        const pixelCount = d.length / 4;
-                        for (let i = 0; i < d.length; i += 16) {
-                            totalLum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                        // ตรวจสอบว่าเป็นสลิปโหมดมืดหรือไม่ (ค่าความสว่างเฉลี่ยต่ำกว่า 115)
+                        let lumSum = 0;
+                        const totalPixels = w * h;
+                        for (let i = 0; i < d.length; i += 4) {
+                            lumSum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
                         }
-                        const avgLum = totalLum / (pixelCount / 4);
-                        const isDarkMode = avgLum < 115;
+                        const isDarkBg = (lumSum / totalPixels) < 115;
 
-                        const contrast = isDarkMode ? 1.35 : 1.22;
-                        const intercept = 128 * (1 - contrast);
-
+                        // แปลงเป็น Grayscale + เพิ่ม Contrast (และกลับสีหากเป็น Dark Mode)
+                        const contrast = 1.45;
                         for (let i = 0; i < d.length; i += 4) {
                             let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                            if (isDarkMode) gray = 255 - gray;
-                            const boosted = Math.max(0, Math.min(255, gray * contrast + intercept));
-                            d[i] = d[i + 1] = d[i + 2] = boosted;
+                            if (isDarkBg) gray = 255 - gray;
+                            gray = (gray - 128) * contrast + 128;
+                            gray = Math.max(0, Math.min(255, gray));
+                            d[i] = d[i + 1] = d[i + 2] = gray;
                         }
                         ctx.putImageData(imgData, 0, 0);
-                        resolve({ canvas, dataUrl, isDarkMode });
+                        resolve({ canvas, dataUrl });
                     };
-                    img.onerror = () => reject(new Error("ไม่สามารถโหลดรูปภาพสลิปได้"));
                     img.src = dataUrl;
                 };
-                reader.onerror = () => reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้"));
                 reader.readAsDataURL(file);
             });
         }
 
+        function cleanThaiOcrLine(line) {
+            let s = String(line || "").replace(/[|¦~`_^]+/g, " ").replace(/\s+/g, " ").trim();
+            // รวมช่องว่างระหว่างตัวอักษรไทยที่ Tesseract แยกเพี้ยน เช่น "จ ำ น ว น" -> "จำนวน"
+            for (let i = 0; i < 4; i++) {
+                s = s.replace(/([\u0E00-\u0E7F])\s+([\u0E00-\u0E7F])/g, "$1$2");
+            }
+            return s.trim();
+        }
+
         function parseSlipOcrText(rawText) {
             const rawLines = String(rawText || "").replace(/\r/g, "\n").split("\n");
-            const cleanedLines = rawLines.map(cleanThaiOcrLine).filter(l => l.length > 0);
-            const fullCleanText = cleanedLines.join("\n");
+            const lines = rawLines.map(cleanThaiOcrLine).filter(l => l.length > 0);
+            const joined = lines.join("\n");
 
-            const candidateSet = new Set();
-            let primaryAmount = null;
-
-            const labeledLineRegex = /(?:จำนวน(?:เงิน)?|ยอด(?:เงิน|ชำระ|โอน|สุทธิ)?|amount|total|thb|บาท|฿)/i;
-            const feeLineRegex = /(?:ค่าธรรมเนียม|fee)/i;
-            const numRegex = /(?:฿\s*)?([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/g;
-
-            for (const line of cleanedLines) {
-                const isFee = feeLineRegex.test(line);
-                const matches = [...line.matchAll(numRegex)];
-                for (const m of matches) {
-                    const val = parseFloat(m[1].replace(/,/g, ""));
-                    if (val > 0 && val < 10000000 && !isFee) {
-                        candidateSet.add(val);
-                        if (primaryAmount === null && labeledLineRegex.test(line)) {
-                            primaryAmount = val;
-                        }
-                    }
+            // 1. ค้นหายอดเงินทั้งหมดที่เป็นไปได้
+            const candidates = [];
+            const seenAmt = new Set();
+            const addCand = (val, score) => {
+                if (!Number.isFinite(val) || val <= 0 || val > 5000000) return;
+                const rounded = Math.round(val * 100) / 100;
+                if (!seenAmt.has(rounded)) {
+                    seenAmt.add(rounded);
+                    candidates.push({ value: rounded, score });
+                } else {
+                    const existing = candidates.find(c => c.value === rounded);
+                    if (existing && score > existing.score) existing.score = score;
                 }
-            }
-
-            const candidateAmounts = Array.from(candidateSet).sort((a, b) => b - a);
-            if (primaryAmount === null && candidateAmounts.length > 0) {
-                primaryAmount = candidateAmounts[0];
-            }
-
-            let dateIso = null;
-            const thaiMonthMap = {
-                "ม.ค.": 1, "มค": 1, "มกราคม": 1, "jan": 1,
-                "ก.พ.": 2, "กพ": 2, "กุมภาพันธ์": 2, "feb": 2,
-                "มี.ค.": 3, "มีค": 3, "มีนาคม": 3, "mar": 3,
-                "เม.ย.": 4, "เมย": 4, "เมษายน": 4, "apr": 4,
-                "พ.ค.": 5, "พค": 5, "พฤษภาคม": 5, "may": 5,
-                "มิ.ย.": 6, "มิย": 6, "มิถุนายน": 6, "jun": 6,
-                "ก.ค.": 7, "กค": 7, "กรกฎาคม": 7, "jul": 7,
-                "ส.ค.": 8, "สค": 8, "สิงหาคม": 8, "aug": 8,
-                "ก.ย.": 9, "กย": 9, "กันยายน": 9, "sep": 9,
-                "ต.ค.": 10, "ตค": 10, "ตุลาคม": 10, "oct": 10,
-                "พ.ย.": 11, "พย": 11, "พฤศจิกายน": 11, "nov": 11,
-                "ธ.ค.": 12, "ธค": 12, "ธันวาคม": 12, "dec": 12
             };
 
-            const thaiDateMatch = fullCleanText.match(/(\d{1,2})\s*(ม\.?ค\.?|ก\.?พ\.?|มี\.?ค\.?|เม\.?ย\.?|พ\.?ค\.?|มิ\.?ย\.?|ก\.?ค\.?|ส\.?ค\.?|ก\.?ย\.?|ต\.?ค\.?|พ\.?ย\.?|ธ\.?ค\.?|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s*(\d{2,4})/i);
+            const keywordAmtRegex = /(?:จำนวน(?:เงิน)?|ยอด(?:เงิน|โอน|ชำระ|สุทธิ|รวม)?|amount(?:\s*is)?|total|thb|฿)\s*[:：]?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))/gi;
+            let m;
+            while ((m = keywordAmtRegex.exec(joined)) !== null) {
+                addCand(parseFloat(m[1].replace(/,/g, "")), 100);
+            }
+
+            const suffixAmtRegex = /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))\s*(?:บาท|บ\.|thb|thai\s*baht|฿)/gi;
+            while ((m = suffixAmtRegex.exec(joined)) !== null) {
+                addCand(parseFloat(m[1].replace(/,/g, "")), 90);
+            }
+
+            const genericDecRegex = /([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/g;
+            while ((m = genericDecRegex.exec(joined)) !== null) {
+                addCand(parseFloat(m[1].replace(/,/g, "")), 50);
+            }
+
+            candidates.sort((a, b) => (b.score - a.score) || (b.value - a.value));
+            const bestAmount = candidates.length > 0 ? candidates[0].value : null;
+
+            // 2. ค้นหาวันที่ (รองรับวันที่ไทย, อังกฤษ และ DD/MM/YYYY)
+            let parsedDate = null;
+            const thaiMonthMap = {
+                "ม.ค.": 1, "มค": 1, "มกราคม": 1,
+                "ก.พ.": 2, "กพ": 2, "กุมภาพันธ์": 2,
+                "มี.ค.": 3, "มีค": 3, "มีนาคม": 3,
+                "เม.ย.": 4, "เมย": 4, "เมษายน": 4,
+                "พ.ค.": 5, "พค": 5, "พฤษภาคม": 5,
+                "มิ.ย.": 6, "มิย": 6, "มิถุนายน": 6,
+                "ก.ค.": 7, "กค": 7, "กรกฎาคม": 7,
+                "ส.ค.": 8, "สค": 8, "สิงหาคม": 8,
+                "ก.ย.": 9, "กย": 9, "กันยายน": 9,
+                "ต.ค.": 10, "ตค": 10, "ตุลาคม": 10,
+                "พ.ย.": 11, "พย": 11, "พฤศจิกายน": 11,
+                "ธ.ค.": 12, "ธค": 12, "ธันวาคม": 12
+            };
+            const thaiDateMatch = joined.match(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)\s*(\d{2,4})/);
             if (thaiDateMatch) {
                 const d = parseInt(thaiDateMatch[1], 10);
-                const mKey = thaiDateMatch[2].toLowerCase().replace(/\s+/g, "");
-                const m = thaiMonthMap[mKey] || thaiMonthMap[mKey.replace(/\./g, "")];
+                const mo = thaiMonthMap[thaiDateMatch[2]];
                 let y = parseInt(thaiDateMatch[3], 10);
                 if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
                 else if (y > 2400) y -= 543;
-                if (m && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
-                    dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                if (mo && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
+                    parsedDate = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
                 }
             }
 
-            if (!dateIso) {
-                const slashMatch = fullCleanText.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+            if (!parsedDate) {
+                const engMonths = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+                const engMatch = joined.match(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{2,4})/i);
+                if (engMatch) {
+                    const d = parseInt(engMatch[1], 10);
+                    const mo = engMonths[engMatch[2].toLowerCase().slice(0, 3)];
+                    let y = parseInt(engMatch[3], 10);
+                    if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
+                    else if (y > 2400) y -= 543;
+                    if (mo && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
+                        parsedDate = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                    }
+                }
+            }
+
+            if (!parsedDate) {
+                const slashMatch = joined.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
                 if (slashMatch) {
                     const d = parseInt(slashMatch[1], 10);
-                    const m = parseInt(slashMatch[2], 10);
+                    const mo = parseInt(slashMatch[2], 10);
                     let y = parseInt(slashMatch[3], 10);
                     if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
                     else if (y > 2400) y -= 543;
-                    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-                        dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
+                        parsedDate = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
                     }
                 }
             }
 
-            let matchedCardId = null;
-            for (const card of MASTER_CARDS) {
-                const cardPattern = new RegExp(`(?:[xX*\\-\\s]|^)${card.last4}(?:\\D|$)`);
-                if (cardPattern.test(fullCleanText) || fullCleanText.includes(card.last4)) {
-                    matchedCardId = card.id;
+            // 3. จับคู่เลขท้ายบัตร 4 หลักกับ MASTER_CARDS
+            let matchedCard = null;
+            const explicitLast4 = joined.match(/(?:[xX*]{1,4}[\-\s]?|ลงท้าย\s*|บัตร\s*[xX*\-\s]*)(\d{4})/);
+            if (explicitLast4) {
+                matchedCard = MASTER_CARDS.find(c => c.last4 === explicitLast4[1]) || null;
+            }
+            if (!matchedCard) {
+                for (const card of MASTER_CARDS) {
+                    if (new RegExp(`(?:^|\\D)${card.last4}(?:\\D|$)`).test(joined)) {
+                        matchedCard = card;
+                        break;
+                    }
+                }
+            }
+
+            // 4. ดึงชื่อร้านค้า / ผู้รับโอน / บันทึกช่วยจำ
+            let note = "";
+            const notePatterns = [
+                /(?:บันทึกช่วยจำ|หมายเหตุ|memo|note)\s*[:：]?\s*(.+)/i,
+                /(?:ไปยัง|ผู้รับเงิน|ถึง|ร้านค้า|merchant|to)\s*[:：]?\s*(.+)/i
+            ];
+            for (const pat of notePatterns) {
+                const nm = joined.match(pat);
+                if (nm && nm[1] && nm[1].trim().length >= 2) {
+                    note = nm[1].trim();
                     break;
                 }
             }
-
-            let noteParts = [];
-            const targetHintRegex = /^(?:ไปยัง|ผู้รับ(?:เงิน|โอน)?|ร้านค้า|ชำระให้|บันทึกช่วยจำ|หมายเหตุ|to|merchant|memo|note)\s*[:：]?\s*(.*)$/i;
-            const noiseLineRegex = /^(?:โอนเงินสำเร็จ|ชำระเงินสำเร็จ|จ่ายบิลสำเร็จ|ทำรายการสำเร็จ|สลิปโอนเงิน|จำนวนเงิน|ยอดเงิน|ค่าธรรมเนียม|รหัสอ้างอิง|เลขที่อ้างอิง|เลขที่รายการ|รหัสตรวจสอบ|วันเวลา|จาก|บาท|thb|ref\.?|fee|amount|total|successful|promptpay|พร้อมเพย์|สแกนตรวจสอบสลิป|[\d\s,.\-\/:xX*]+)$/i;
-
-            for (let i = 0; i < cleanedLines.length; i++) {
-                const line = cleanedLines[i];
-                const hintMatch = line.match(targetHintRegex);
-                if (hintMatch) {
-                    const inlineVal = (hintMatch[1] || "").trim();
-                    if (inlineVal.length >= 2 && !noiseLineRegex.test(inlineVal)) {
-                        noteParts.push(inlineVal);
-                    } else if (cleanedLines[i + 1] && !noiseLineRegex.test(cleanedLines[i + 1])) {
-                        noteParts.push(cleanedLines[i + 1]);
-                    }
-                }
-            }
-
-            if (noteParts.length === 0) {
-                const fallbackLines = cleanedLines.filter(l =>
+            if (!note) {
+                const usefulLine = lines.find(l =>
                     l.length >= 3 &&
-                    !noiseLineRegex.test(l) &&
-                    !/^\d{1,2}:\d{2}/.test(l) &&
-                    !/^[0-9,.\s]+บาท$/i.test(l)
+                    !/^(?:โอนเงินสำเร็จ|ชำระเงินสำเร็จ|ทำรายการสำเร็จ|จำนวนเงิน|ค่าธรรมเนียม|รหัสอ้างอิง|เลขที่รายการ|วันที่|เวลา|detail|spending)/i.test(l) &&
+                    !/^[0-9\s.,:\-\/]+$/.test(l)
                 );
-                noteParts = fallbackLines.slice(0, 2);
+                note = usefulLine || "";
             }
-
-            const uniqueNotes = Array.from(new Set(noteParts));
-            const note = uniqueNotes.join(" | ").slice(0, 140);
 
             return {
-                amount: primaryAmount,
-                candidateAmounts,
-                dateIso,
-                matchedCardId,
-                note,
-                cleanedText: fullCleanText
+                amount: bestAmount,
+                candidates: candidates.slice(0, 6).map(c => c.value),
+                date: parsedDate,
+                card: matchedCard,
+                note: note.slice(0, 120),
+                cleanedText: joined
             };
         }
 
         function applyCandidateAmount(val) {
-            const input = document.getElementById("txAmountInput");
-            if (input) input.value = Number(val).toFixed(2);
+            const num = Number(val);
+            if (!Number.isFinite(num) || num <= 0) return;
+            document.getElementById("txAmountInput").value = num.toFixed(2);
             const parsedAmtEl = document.getElementById("slipParsedAmount");
-            if (parsedAmtEl) parsedAmtEl.textContent = formatBaht(val);
+            if (parsedAmtEl) parsedAmtEl.textContent = formatBaht(num);
             updateInstallmentPreview();
-            showToast(`เลือกยอดเงิน ${formatBaht(val)} แล้ว`, "success");
+            updateSplitPreview();
+            showToast(`เลือกยอดเงิน ${formatBaht(num)} แล้ว`, "info");
         }
 
         async function handleSlipUpload(event) {
@@ -1657,92 +1841,77 @@
             const statusText = document.getElementById("slipOcrStatusText");
             const percentText = document.getElementById("slipOcrPercent");
             const progressBar = document.getElementById("slipOcrProgressBar");
+            const resultPreview = document.getElementById("slipResultPreview");
             const uploadBtn = document.getElementById("slipUploadBtn");
-            const previewBox = document.getElementById("slipResultPreview");
 
             statusBox.classList.remove("hidden");
-            previewBox.classList.add("hidden");
+            resultPreview.classList.add("hidden");
             uploadBtn.disabled = true;
             uploadBtn.textContent = "กำลังอ่านสลิป...";
-            statusText.textContent = "กำลังปรับแต่งความคมชัดของสลิป...";
-            percentText.textContent = "10%";
-            progressBar.style.width = "10%";
+            statusText.textContent = "กำลังปรับความคมชัดรูปสลิป...";
+            percentText.textContent = "15%";
+            progressBar.style.width = "15%";
 
             try {
-                const { canvas, dataUrl, isDarkMode } = await preprocessSlipForTesseract(file);
+                const { canvas, dataUrl } = await preprocessSlipForTesseract(file);
                 document.getElementById("slipThumbImg").src = dataUrl;
 
                 const result = await window.Tesseract.recognize(canvas, "tha+eng", {
                     logger: (m) => {
                         if (m.status === "recognizing text") {
-                            const pct = Math.max(15, Math.min(99, Math.round((m.progress || 0) * 100)));
-                            statusText.textContent = isDarkMode
-                                ? "กำลังอ่านสลิปโหมดมืด (ไทย + อังกฤษ)..."
-                                : "กำลังอ่านข้อความจากสลิป (ไทย + อังกฤษ)...";
+                            const pct = Math.max(20, Math.min(98, Math.round((m.progress || 0) * 100)));
+                            statusText.textContent = "กำลังอ่านข้อความจากสลิป (ไทย + อังกฤษ)...";
                             percentText.textContent = `${pct}%`;
                             progressBar.style.width = `${pct}%`;
-                        } else if (m.status) {
-                            statusText.textContent = "กำลังโหลดชุดภาษา Tesseract OCR...";
                         }
                     }
                 });
 
                 const parsed = parseSlipOcrText(result?.data?.text || "");
-                let filledFields = [];
 
                 if (parsed.amount) {
                     document.getElementById("txAmountInput").value = parsed.amount.toFixed(2);
-                    filledFields.push(`ยอด ${formatBaht(parsed.amount)}`);
                 }
-                if (parsed.dateIso) {
-                    document.getElementById("txDateInput").value = parsed.dateIso;
-                    filledFields.push(`วันที่ ${formatThaiDateShort(parsed.dateIso)}`);
+                if (parsed.date) {
+                    document.getElementById("txDateInput").value = parsed.date;
                 }
-                if (parsed.matchedCardId && currentTxMode === "card") {
-                    document.getElementById("txCardSelect").value = parsed.matchedCardId;
-                    filledFields.push(`บัตร ${parsed.matchedCardId}`);
+                if (parsed.card && currentTxMode === "card") {
+                    document.getElementById("txCardSelect").value = parsed.card.id;
                 }
                 if (parsed.note) {
                     document.getElementById("txNoteInput").value = parsed.note;
-                    filledFields.push("รายละเอียด");
                 }
 
-                document.getElementById("slipParsedAmount").textContent = parsed.amount ? formatBaht(parsed.amount) : "ไม่พบยอดชัดเจน";
-                document.getElementById("slipParsedDate").textContent = parsed.dateIso ? formatThaiDateShort(parsed.dateIso) : "ใช้วันที่ปัจจุบัน";
-                document.getElementById("slipParsedCard").textContent = parsed.matchedCardId || "ไม่ระบุเลขท้ายบัตร";
+                updateAutoCyclePreview();
+                updateInstallmentPreview();
+                updateSplitPreview();
+
+                document.getElementById("slipParsedAmount").textContent = parsed.amount ? formatBaht(parsed.amount) : "ไม่พบยอดเงิน";
+                document.getElementById("slipParsedDate").textContent = parsed.date ? formatThaiDateShort(parsed.date) : "ไม่พบวันที่";
+                document.getElementById("slipParsedCard").textContent = parsed.card ? `${parsed.card.id} ${parsed.card.name}` : "-";
                 document.getElementById("slipParsedNote").textContent = parsed.note || "-";
                 document.getElementById("slipRawTextBox").textContent = parsed.cleanedText || "(ไม่พบข้อความ)";
 
                 const chipsBox = document.getElementById("slipAmountChipsBox");
                 const chipsEl = document.getElementById("slipAmountChips");
-                if (parsed.candidateAmounts.length > 1) {
+                if (parsed.candidates.length > 1) {
                     chipsBox.classList.remove("hidden");
-                    chipsEl.innerHTML = parsed.candidateAmounts.slice(0, 6).map(val => `
-                        <button type="button" onclick="applyCandidateAmount(${val})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-[11px] font-bold transition cursor-pointer">
-                            ${formatBaht(val)}
-                        </button>
-                    `).join("");
+                    chipsEl.innerHTML = parsed.candidates.map(v =>
+                        `<button type="button" onclick="applyCandidateAmount(${v})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-[11px] font-bold transition cursor-pointer">${formatBaht(v)}</button>`
+                    ).join("");
                 } else {
                     chipsBox.classList.add("hidden");
                 }
 
-                previewBox.classList.remove("hidden");
-                updateAutoCyclePreview();
-                updateInstallmentPreview();
                 percentText.textContent = "100%";
                 progressBar.style.width = "100%";
-
-                if (filledFields.length > 0) {
-                    statusText.textContent = `อ่านสลิปสำเร็จ: ${filledFields.join(" • ")}`;
-                    showToast("อ่านข้อมูลจากสลิปสำเร็จ!", "success");
-                } else {
-                    statusText.textContent = "อ่านภาพเสร็จแล้ว แต่ไม่พบตัวเลขยอดเงินชัดเจน กรุณาตรวจเช็กและกรอกเพิ่มเติม";
-                    showToast("อ่านภาพเสร็จแล้ว กรุณาตรวจสอบข้อมูล", "info");
-                }
+                statusText.textContent = "อ่านสลิปเรียบร้อยแล้ว!";
+                resultPreview.classList.remove("hidden");
+                showToast("อ่านข้อมูลจากสลิปเรียบร้อยแล้ว", "success");
             } catch (err) {
-                console.error("Tesseract OCR Error:", err);
-                statusText.textContent = "เกิดข้อผิดพลาดในการอ่านสลิป กรุณาลองรูปอื่นหรือกรอกเอง";
-                showToast("ไม่สามารถอ่านสลิปได้: " + (err.message || "Error"), "error");
+                console.error("Slip OCR Error:", err);
+                statusText.textContent = "ไม่สามารถอ่านสลิปได้ กรุณาลองใหม่";
+                showToast("อ่านสลิปไม่สำเร็จ: " + (err.message || "Error"), "error");
             } finally {
                 uploadBtn.disabled = false;
                 uploadBtn.textContent = "เลือกรูปสลิป";
@@ -1750,7 +1919,7 @@
         }
 
         // =========================================================================
-        // 7. INSTALLMENT HELPERS & MODAL / CRUD HANDLERS
+        // 7. SPLIT EXPENSE, INSTALLMENT HELPERS & MODAL / CRUD HANDLERS
         // =========================================================================
         function openModal(id) {
             document.getElementById(id)?.classList.remove("hidden");
@@ -1758,6 +1927,171 @@
 
         function closeModal(id) {
             document.getElementById(id)?.classList.add("hidden");
+        }
+
+        function renderSplitPeopleChips() {
+            const chipsEl = document.getElementById("txSplitPeopleChips");
+            if (!chipsEl) return;
+            const people = sanitizePeopleList(state.people);
+            chipsEl.innerHTML = people.map(p => {
+                const isSelected = selectedSplitPeople.includes(p);
+                const safeArg = escapeHtml(p).replace(/'/g, "\\'");
+                const cls = isSelected
+                    ? "bg-sky-600 text-white border-sky-600 shadow-2xs"
+                    : "bg-white text-slate-700 border-slate-200 hover:bg-sky-50";
+                return `<button type="button" onclick="toggleSplitPersonChip('${safeArg}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${cls}">${isSelected ? "✓ " : ""}${escapeHtml(p)}</button>`;
+            }).join("");
+        }
+
+        function renderSplitCustomInputs() {
+            const listEl = document.getElementById("txSplitCustomList");
+            if (!listEl) return;
+            if (splitMode !== "custom" || selectedSplitPeople.length === 0) {
+                listEl.classList.add("hidden");
+                listEl.innerHTML = "";
+                return;
+            }
+            listEl.classList.remove("hidden");
+            listEl.innerHTML = selectedSplitPeople.map(p => {
+                const safeArg = escapeHtml(p).replace(/'/g, "\\'");
+                const val = splitCustomAmounts[p] !== undefined ? splitCustomAmounts[p] : "";
+                return `
+                    <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-sky-200">
+                        <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(p)}</span>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" step="0.01" min="0" value="${val}" oninput="updateSplitCustomAmount('${safeArg}', this.value)" placeholder="0.00" class="w-28 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-right text-slate-900 outline-none focus:border-sky-500">
+                            <span class="text-[11px] text-slate-500">บาท</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function toggleSplitPeople() {
+            const isSplit = Boolean(document.getElementById("txIsSplit")?.checked);
+            const fields = document.getElementById("txSplitFields");
+            const singleGroup = document.getElementById("txSinglePersonGroup");
+            const singleSelect = document.getElementById("txPersonSelect");
+
+            if (isSplit) {
+                fields?.classList.remove("hidden");
+                singleGroup?.classList.add("opacity-40", "pointer-events-none");
+                if (singleSelect) singleSelect.required = false;
+                if (selectedSplitPeople.length < 2) {
+                    const currentPerson = singleSelect?.value || DEFAULT_PEOPLE[0];
+                    const people = sanitizePeopleList(state.people);
+                    const second = people.find(p => p !== currentPerson) || DEFAULT_PEOPLE[1];
+                    selectedSplitPeople = Array.from(new Set([currentPerson, second]));
+                }
+                renderSplitPeopleChips();
+                renderSplitCustomInputs();
+                updateSplitPreview();
+            } else {
+                fields?.classList.add("hidden");
+                singleGroup?.classList.remove("opacity-40", "pointer-events-none");
+                if (singleSelect) singleSelect.required = true;
+            }
+        }
+
+        function toggleSplitPersonChip(person) {
+            const idx = selectedSplitPeople.indexOf(person);
+            if (idx >= 0) {
+                selectedSplitPeople.splice(idx, 1);
+                delete splitCustomAmounts[person];
+            } else {
+                selectedSplitPeople.push(person);
+            }
+            renderSplitPeopleChips();
+            renderSplitCustomInputs();
+            updateSplitPreview();
+        }
+
+        function setSplitMode(mode) {
+            splitMode = mode === "custom" ? "custom" : "equal";
+            const eqBtn = document.getElementById("splitModeEqualBtn");
+            const cuBtn = document.getElementById("splitModeCustomBtn");
+            if (splitMode === "equal") {
+                eqBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
+                cuBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
+            } else {
+                cuBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
+                eqBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
+                const total = parseFloat(document.getElementById("txAmountInput")?.value || "0");
+                if (total > 0 && selectedSplitPeople.length > 0) {
+                    const even = Math.floor((total / selectedSplitPeople.length) * 100) / 100;
+                    let sum = 0;
+                    selectedSplitPeople.forEach((p, idx) => {
+                        if (splitCustomAmounts[p] === undefined || splitCustomAmounts[p] === "") {
+                            const v = idx === selectedSplitPeople.length - 1
+                                ? Math.round((total - sum) * 100) / 100
+                                : even;
+                            splitCustomAmounts[p] = v;
+                            sum = Math.round((sum + v) * 100) / 100;
+                        }
+                    });
+                }
+            }
+            renderSplitCustomInputs();
+            updateSplitPreview();
+        }
+
+        function updateSplitCustomAmount(person, val) {
+            splitCustomAmounts[person] = val;
+            updateSplitPreview();
+        }
+
+        function getSplitAllocations(totalAmount) {
+            if (selectedSplitPeople.length < 2) return null;
+            const exactTotal = Math.round(totalAmount * 100) / 100;
+
+            if (splitMode === "equal") {
+                const count = selectedSplitPeople.length;
+                const base = Math.floor((exactTotal / count) * 100) / 100;
+                let running = 0;
+                return selectedSplitPeople.map((person, idx) => {
+                    const amt = idx === count - 1
+                        ? Math.round((exactTotal - running) * 100) / 100
+                        : base;
+                    running = Math.round((running + amt) * 100) / 100;
+                    return { person, amount: amt };
+                });
+            }
+
+            return selectedSplitPeople.map(person => ({
+                person,
+                amount: Math.round((parseFloat(splitCustomAmounts[person] || "0") || 0) * 100) / 100
+            }));
+        }
+
+        function updateSplitPreview() {
+            const isSplit = Boolean(document.getElementById("txIsSplit")?.checked);
+            const previewEl = document.getElementById("txSplitPreview");
+            if (!isSplit || !previewEl) return;
+
+            const total = parseFloat(document.getElementById("txAmountInput")?.value || "0");
+            if (selectedSplitPeople.length < 2) {
+                previewEl.innerHTML = `<span class="text-rose-600 font-semibold">กรุณาเลือกผู้รับผิดชอบอย่างน้อย 2 คน</span>`;
+                return;
+            }
+            if (!Number.isFinite(total) || total <= 0) {
+                previewEl.innerHTML = `<span class="text-slate-500">เลือกแล้ว ${selectedSplitPeople.length} คน (${selectedSplitPeople.map(escapeHtml).join(", ")}) — กรอกจำนวนเงินเพื่อดูยอดหาร</span>`;
+                return;
+            }
+
+            const allocs = getSplitAllocations(total) || [];
+            const allocSum = Math.round(allocs.reduce((s, a) => s + a.amount, 0) * 100) / 100;
+            const diff = Math.round((total - allocSum) * 100) / 100;
+
+            const breakdown = allocs.map(a => `<span class="inline-block mr-2"><strong>${escapeHtml(a.person)}:</strong> ${formatBaht(a.amount)}</span>`).join("");
+            const diffNote = splitMode === "custom" && Math.abs(diff) > 0.009
+                ? `<div class="text-rose-600 font-bold">ยอดรวมที่กรอก (${formatBaht(allocSum)}) ยังไม่ตรงกับยอดรวมหลัก (${formatBaht(total)}) — ส่วนต่าง ${formatBaht(diff)}</div>`
+                : `<div class="text-emerald-700 font-bold">✓ ยอดแบ่งจ่ายครบตรงตามยอดรวม ${formatBaht(allocSum)}</div>`;
+
+            previewEl.innerHTML = `
+                <div class="font-bold text-sky-950">แบ่งจ่าย ${allocs.length} คน:</div>
+                <div class="text-[11px] text-slate-700 leading-relaxed">${breakdown}</div>
+                ${diffNote}
+            `;
         }
 
         function populateTxSelects() {
@@ -1857,8 +2191,12 @@
             const cardGroup = document.getElementById("txCardFieldGroup");
             const smsBox = document.getElementById("txSmsQuickBox");
             const instSection = document.getElementById("txInstallmentSection");
+            const splitSection = document.getElementById("txSplitSection");
             const title = document.getElementById("txModalTitle");
             const isEdit = Boolean(document.getElementById("txEditId").value);
+
+            if (isEdit) splitSection?.classList.add("hidden");
+            else splitSection?.classList.remove("hidden");
 
             if (currentTxMode === "card") {
                 btnCard.className = "py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer";
@@ -1914,6 +2252,13 @@
             if (totalRadio) totalRadio.checked = true;
             toggleInstallmentOptions();
 
+            const splitCheck = document.getElementById("txIsSplit");
+            if (splitCheck) splitCheck.checked = false;
+            splitMode = "equal";
+            selectedSplitPeople = [];
+            splitCustomAmounts = {};
+            toggleSplitPeople();
+
             if (preselectedCardId) {
                 const norm = normalizeCardId(preselectedCardId);
                 if (norm) document.getElementById("txCardSelect").value = norm;
@@ -1938,6 +2283,10 @@
             const instCheck = document.getElementById("txIsInstallment");
             if (instCheck) instCheck.checked = false;
             toggleInstallmentOptions();
+
+            const splitCheck = document.getElementById("txIsSplit");
+            if (splitCheck) splitCheck.checked = false;
+            toggleSplitPeople();
 
             const personSelect = document.getElementById("txPersonSelect");
             if (tx.person && !Array.from(personSelect.options).some(o => o.value === tx.person)) {
@@ -1972,6 +2321,30 @@
 
             const firstCycle = calculateBillingCycle(date, currentTxMode, cardId);
             const isInstallment = !editId && currentTxMode === "card" && Boolean(document.getElementById("txIsInstallment")?.checked);
+            const isSplit = !editId && Boolean(document.getElementById("txIsSplit")?.checked);
+
+            let allocations = [{ person, amount: Math.round(amount * 100) / 100 }];
+            let splitGroupId = null;
+            let splitCount = 1;
+
+            if (isSplit) {
+                if (selectedSplitPeople.length < 2) {
+                    showToast("กรุณาเลือกผู้รับผิดชอบอย่างน้อย 2 คน", "error");
+                    return;
+                }
+                allocations = getSplitAllocations(amount);
+                if (!allocations || allocations.some(a => a.amount <= 0)) {
+                    showToast("กรุณากรอกยอดแบ่งจ่ายของทุกคนให้มากกว่า 0 บาท", "error");
+                    return;
+                }
+                const allocSum = Math.round(allocations.reduce((s, a) => s + a.amount, 0) * 100) / 100;
+                if (splitMode === "custom" && Math.abs(allocSum - Math.round(amount * 100) / 100) > 0.01) {
+                    showToast(`ยอดแบ่งจ่ายรวม (${formatBaht(allocSum)}) ไม่ตรงกับยอดรวม (${formatBaht(amount)})`, "error");
+                    return;
+                }
+                splitGroupId = `split_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                splitCount = allocations.length;
+            }
 
             if (isInstallment) {
                 const totalTerms = Math.max(2, Math.min(60, parseInt(document.getElementById("txInstallmentTotal")?.value || "10", 10) || 10));
@@ -1979,42 +2352,57 @@
                 const mode = getSelectedInstallmentAmountMode();
                 const countToCreate = totalTerms - startTerm + 1;
 
-                const groupId = `inst_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                const baseMonthly = mode === "monthly"
-                    ? Math.round(amount * 100) / 100
-                    : Math.floor((amount / totalTerms) * 100) / 100;
-                const exactTotal = Math.round(amount * 100) / 100;
+                let createdTotalRecords = 0;
+                for (let pIdx = 0; pIdx < allocations.length; pIdx++) {
+                    const alloc = allocations[pIdx];
+                    const groupId = `inst_${Date.now()}_${pIdx}_${Math.random().toString(36).slice(2, 6)}`;
+                    const baseMonthly = mode === "monthly"
+                        ? Math.round(alloc.amount * 100) / 100
+                        : Math.floor((alloc.amount / totalTerms) * 100) / 100;
+                    const exactTotal = Math.round(alloc.amount * 100) / 100;
 
-                let runningSum = 0;
-                for (let i = 0; i < countToCreate; i++) {
-                    const currentTerm = startTerm + i;
-                    let termAmount = baseMonthly;
-                    if (mode === "total" && startTerm === 1 && i === countToCreate - 1) {
-                        termAmount = Math.round((exactTotal - runningSum) * 100) / 100;
+                    let runningSum = 0;
+                    for (let i = 0; i < countToCreate; i++) {
+                        const currentTerm = startTerm + i;
+                        let termAmount = baseMonthly;
+                        if (mode === "total" && startTerm === 1 && i === countToCreate - 1) {
+                            termAmount = Math.round((exactTotal - runningSum) * 100) / 100;
+                        }
+                        runningSum = Math.round((runningSum + termAmount) * 100) / 100;
+
+                        const rec = {
+                            id: `tx_${Date.now()}_${pIdx}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+                            type: "card",
+                            cardId,
+                            person: alloc.person,
+                            date: i === 0 ? date : addMonthsToIsoDate(date, i),
+                            cycle: addMonthsToCycle(firstCycle, i),
+                            amount: termAmount,
+                            note,
+                            installmentGroupId: groupId,
+                            installmentCurrent: currentTerm,
+                            installmentTotal: totalTerms,
+                            createdAt: Date.now() + pIdx * 100 + i
+                        };
+                        if (splitGroupId) {
+                            rec.splitGroupId = splitGroupId;
+                            rec.splitCount = splitCount;
+                        }
+                        state.transactions.push(rec);
+                        createdTotalRecords++;
                     }
-                    runningSum = Math.round((runningSum + termAmount) * 100) / 100;
-
-                    state.transactions.push({
-                        id: `tx_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
-                        type: "card",
-                        cardId,
-                        person,
-                        date: i === 0 ? date : addMonthsToIsoDate(date, i),
-                        cycle: addMonthsToCycle(firstCycle, i),
-                        amount: termAmount,
-                        note,
-                        installmentGroupId: groupId,
-                        installmentCurrent: currentTerm,
-                        installmentTotal: totalTerms,
-                        createdAt: Date.now() + i
-                    });
                 }
 
                 selectedCycle = firstCycle;
                 closeModal("transactionModal");
                 renderAll();
                 await persistState();
-                showToast(`สร้างรายการผ่อน ${countToCreate} งวด (งวด ${startTerm}/${totalTerms}–${totalTerms}/${totalTerms}) แล้ว!`, "success");
+                showToast(
+                    isSplit
+                        ? `สร้างรายการผ่อนแบ่งจ่าย ${splitCount} คน รวม ${createdTotalRecords} รายการแล้ว!`
+                        : `สร้างรายการผ่อน ${countToCreate} งวด (งวด ${startTerm}/${totalTerms}–${totalTerms}/${totalTerms}) แล้ว!`,
+                    "success"
+                );
                 return;
             }
 
@@ -2035,19 +2423,31 @@
                 }
                 showToast("อัปเดตรายการเรียบร้อยแล้ว", "success");
             } else {
-                state.transactions.push({
-                    id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                    type: currentTxMode,
-                    cardId,
-                    person,
-                    date,
-                    cycle: firstCycle,
-                    amount: Math.round(amount * 100) / 100,
-                    note,
-                    createdAt: Date.now()
+                allocations.forEach((alloc, idx) => {
+                    const rec = {
+                        id: `tx_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+                        type: currentTxMode,
+                        cardId,
+                        person: alloc.person,
+                        date,
+                        cycle: firstCycle,
+                        amount: alloc.amount,
+                        note,
+                        createdAt: Date.now() + idx
+                    };
+                    if (splitGroupId) {
+                        rec.splitGroupId = splitGroupId;
+                        rec.splitCount = splitCount;
+                    }
+                    state.transactions.push(rec);
                 });
                 selectedCycle = firstCycle;
-                showToast(`บันทึกลงรอบบิล ${formatThaiCycle(firstCycle)} แล้ว`, "success");
+                showToast(
+                    isSplit
+                        ? `แบ่งจ่าย ${splitCount} คน ลงรอบบิล ${formatThaiCycle(firstCycle)} เรียบร้อย!`
+                        : `บันทึกลงรอบบิล ${formatThaiCycle(firstCycle)} แล้ว`,
+                    "success"
+                );
             }
 
             closeModal("transactionModal");
@@ -2104,20 +2504,96 @@
         }
 
         // =========================================================================
-        // 8. BANK SMS / NOTIFICATION PARSER & QUICK IMPORT
+        // 8. BANK SMS / NOTIFICATION PARSER & MESSAGE IMAGE OCR IMPORT
         // =========================================================================
         let parsedSmsItems = [];
+
+        function triggerSmsImagePicker() {
+            const input = document.getElementById("smsImageFileInput");
+            if (input) {
+                input.value = "";
+                input.click();
+            }
+        }
+
+        async function handleSmsImageUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            if (typeof window.Tesseract === "undefined") {
+                showToast("ยังโหลดไลบรารี Tesseract.js ไม่เสร็จ กรุณาลองใหม่อีกครั้ง", "error");
+                return;
+            }
+
+            const statusBox = document.getElementById("smsOcrStatusBox");
+            const statusText = document.getElementById("smsOcrStatusText");
+            const percentText = document.getElementById("smsOcrPercent");
+            const progressBar = document.getElementById("smsOcrProgressBar");
+            const uploadBtn = document.getElementById("smsImageUploadBtn");
+            const thumbWrap = document.getElementById("smsOcrThumbWrap");
+
+            statusBox.classList.remove("hidden");
+            thumbWrap.classList.add("hidden");
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = "กำลังอ่านภาพ...";
+            statusText.textContent = "กำลังปรับความคมชัดภาพ Message...";
+            percentText.textContent = "15%";
+            progressBar.style.width = "15%";
+
+            try {
+                const { canvas, dataUrl } = await preprocessSlipForTesseract(file);
+                document.getElementById("smsOcrThumbImg").src = dataUrl;
+
+                const result = await window.Tesseract.recognize(canvas, "tha+eng", {
+                    logger: (m) => {
+                        if (m.status === "recognizing text") {
+                            const pct = Math.max(20, Math.min(98, Math.round((m.progress || 0) * 100)));
+                            statusText.textContent = "กำลังอ่านข้อความจากภาพแจ้งเตือน (ไทย + อังกฤษ)...";
+                            percentText.textContent = `${pct}%`;
+                            progressBar.style.width = `${pct}%`;
+                        }
+                    }
+                });
+
+                const rawLines = String(result?.data?.text || "").replace(/\r/g, "\n").split("\n");
+                const cleanedLines = rawLines
+                    .map(cleanThaiOcrLine)
+                    .filter(l => l.length >= 2 && !/^(?:detail|previous|next|<|>|5g|4g|lte|\d{1,2}:\d{2})$/i.test(l));
+
+                // รวมข้อความทั้งหน้าจอแจ้งเตือนเป็น 1 รายการ (คั่นด้วยช่องว่าง) เพื่อไม่ให้แตกเป็นหลายรายการมั่ว
+                const combinedMessage = cleanedLines.join(" ").replace(/\s+/g, " ").trim();
+                const textarea = document.getElementById("smsRawTextarea");
+                textarea.value = textarea.value.trim()
+                    ? `${textarea.value.trim()}\n${combinedMessage}`
+                    : combinedMessage;
+
+                thumbWrap.classList.remove("hidden");
+                percentText.textContent = "100%";
+                progressBar.style.width = "100%";
+                statusText.textContent = "อ่านภาพ Message สำเร็จ!";
+                parseSmsImportTextarea();
+                showToast("อ่านภาพแจ้งเตือนสำเร็จ!", "success");
+            } catch (err) {
+                console.error("SMS Image OCR Error:", err);
+                statusText.textContent = "ไม่สามารถอ่านภาพได้ กรุณาลองใหม่";
+                showToast("อ่านภาพไม่สำเร็จ: " + (err.message || "Error"), "error");
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = "อัปโหลดภาพ Message";
+            }
+        }
 
         function parseBankSmsMessage(rawMessage, fallbackDateIso) {
             const text = String(rawMessage || "").replace(/\s+/g, " ").trim();
             if (!text) return null;
 
+            // ตัดข้อความท้ายที่ไม่เกี่ยวข้อง เช่น วงเงินคงเหลือ / Available credit / หากไม่ได้ทำรายการ
             const cleanBody = text
-                .replace(/(?:หากไม่ได้ทำรายการ|หากไม่ได้ใช้|หากท่านไม่ได้ทำรายการ|หากไม่ถูกต้อง|ติดต่อ|สอบถาม|โทร\.?|call|if unauthorized|please call)[\s\S]*$/i, "")
+                .replace(/(?:หากไม่ได้ทำรายการ|หากไม่ได้ใช้|หากท่านไม่ได้ทำรายการ|หากไม่ถูกต้อง|ติดต่อ|สอบถาม|โทร\.?|call|if unauthorized|please call|วงเงินคงเหลือ[\s\S]*|available\s*credit[\s\S]*)/gi, "")
                 .trim();
 
             let matchedCard = null;
-            const explicitLast4Match = cleanBody.match(/(?:[xX*]{1,4}[\-\s]?|ลงท้าย\s*|หมายเลข\s*[xX*\-\s]*|บัตร\s*[xX*\-\s]*)(\d{4})\b/);
+            const explicitLast4Match = cleanBody.match(/(?:[xX*]{1,4}[\-\s]?|ลงท้าย\s*|หมายเลข\s*[xX*\-\s]*|บัตร\s*[xX*\-\s]*)(\d{4})(?:\b|@)/);
             if (explicitLast4Match) {
                 matchedCard = MASTER_CARDS.find(c => c.last4 === explicitLast4Match[1]) || null;
             }
@@ -2133,8 +2609,8 @@
 
             let amount = null;
             const amtPatterns = [
-                /(?:THB|฿|จำนวน(?:เงิน)?|ยอด(?:ใช้จ่าย|ชำระ|เงิน)?)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))/i,
-                /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))\s*(?:THB|บาท|บ\.|฿)/i,
+                /(?:amount\s*is|THB|฿|จำนวน(?:เงิน)?|ยอด(?:ใช้จ่าย|ชำระ|เงิน)?)\s*[:：]?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))/i,
+                /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))\s*(?:thai\s*baht|THB|บาท|บ\.|฿)/i,
                 /([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/
             ];
             for (const pat of amtPatterns) {
@@ -2149,11 +2625,26 @@
             }
 
             let dateIso = fallbackDateIso || getTodayIso();
-            const slashDate = cleanBody.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
-            if (slashDate) {
+            const engMonths = {
+                jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+                jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12
+            };
+            const engDate = cleanBody.match(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{2,4})/i);
+            const slashDate = cleanBody.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
+
+            if (engDate) {
+                const d = parseInt(engDate[1], 10);
+                const m = engMonths[engDate[2].toLowerCase().slice(0, 3)];
+                let y = parseInt(engDate[3], 10);
+                if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
+                else if (y > 2400) y -= 543;
+                if (m && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
+                    dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                }
+            } else if (slashDate) {
                 const d = parseInt(slashDate[1], 10);
                 const m = parseInt(slashDate[2], 10);
-                let y = parseInt(slashDate[3], 10);
+                let y = slashDate[3] ? parseInt(slashDate[3], 10) : new Date().getFullYear();
                 if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
                 else if (y > 2400) y -= 543;
                 if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
@@ -2178,14 +2669,16 @@
             }
 
             let merchant = "";
-            const atMatch = cleanBody.match(/(?:ที่|@|\bat)\s+(.+?)(?=\s+(?:THB|฿|จำนวน|ยอด|วันที่|เวลา|เมื่อ|\d{1,3}(?:,\d{3})*\.\d{2})|$)/i);
+            const atMatch = cleanBody.match(/(?:ที่\s+|@\s*|\bat\s+)(.+?)(?=\s+(?:amount\s*is|THB|฿|จำนวน|ยอด|วันที่|เวลา|เมื่อ|on\s+\d{1,2}\/\d{1,2}|\d{1,3}(?:,\d{3})*\.\d{2})|$)/i);
             if (atMatch && atMatch[1]) {
                 merchant = atMatch[1].trim();
             } else {
                 merchant = cleanBody
                     .replace(/มีการใช้บัตร[^\s]*/gi, "")
+                    .replace(/ขอบคุณที่ใช้บัตร[^\s]*/gi, "")
+                    .replace(/(?:SPENDING|DETAIL|CENTRAL THE 1 REDZ CREDIT CARD)/gi, "")
                     .replace(/(?:[xX*]{1,4}[\-\s]?\d{4})/g, "")
-                    .replace(/(?:THB|฿)?\s*[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}\s*(?:THB|บาท|บ\.|฿)?/gi, "")
+                    .replace(/(?:amount\s*is|THB|฿)?\s*[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}\s*(?:thai\s*baht|THB|บาท|บ\.|฿)?/gi, "")
                     .replace(/\s+/g, " ")
                     .trim();
             }
@@ -2241,6 +2734,8 @@
             }
             document.getElementById("smsDefaultDate").value = getTodayIso();
             document.getElementById("smsRawTextarea").value = prefillText || "";
+            document.getElementById("smsOcrStatusBox")?.classList.add("hidden");
+            document.getElementById("smsOcrThumbWrap")?.classList.add("hidden");
             openModal("smsImportModal");
             parseSmsImportTextarea();
         }
@@ -2708,9 +3203,16 @@
             toggleInstallmentOptions,
             setInstallmentPreset,
             updateInstallmentPreview,
+            toggleSplitPeople,
+            toggleSplitPersonChip,
+            setSplitMode,
+            updateSplitCustomAmount,
+            updateSplitPreview,
             triggerSlipPicker,
             handleSlipUpload,
             applyCandidateAmount,
+            triggerSmsImagePicker,
+            handleSmsImageUpload,
             openAliasModal,
             saveCardAlias,
             openPeopleModal,
