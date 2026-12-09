@@ -1653,8 +1653,8 @@
                     return (a.dueDay - b.dueDay) || a.id.localeCompare(b.id);
                 }
                 if (sortBy === "amount") {
-                    const sumA = (txByCard[a.id] || []).reduce((s, t) => s + t.amount, 0);
-                    const sumB = (txByCard[b.id] || []).reduce((s, t) => s + t.amount, 0);
+                    const sumA = state.cardPaidStatus?.[`${selectedCycle}__${a.id}`] ? 0 : (txByCard[a.id] || []).reduce((s, t) => s + t.amount, 0);
+                    const sumB = state.cardPaidStatus?.[`${selectedCycle}__${b.id}`] ? 0 : (txByCard[b.id] || []).reduce((s, t) => s + t.amount, 0);
                     return (sumB - sumA) || a.id.localeCompare(b.id);
                 }
                 return a.id.localeCompare(b.id);
@@ -1671,41 +1671,63 @@
                 return;
             }
 
-            // มุมมองที่ 1: ไอคอนชื่อบัตร (คลิกเพื่อเปิดดูรายการเต็มของบัตรใบนั้น)
+            // มุมมองที่ 1: ไอคอนชื่อบัตร (ทรงบัตรเครดิตพรีเมียม คลิกเพื่อเปิดดูรายการเต็มของบัตรใบนั้น)
             if (cardViewMode === "icon") {
-                grid.className = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3";
+                grid.className = "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5";
                 grid.innerHTML = filteredCards.map(card => {
                     const items = txByCard[card.id] || [];
                     const rawTotal = items.reduce((s, t) => s + t.amount, 0);
                     const alias = state.cardAliases[card.id] || "";
-                    const bankBadgeClass = BANK_COLORS[card.bank] || "bg-slate-100 text-slate-700 border-slate-200";
                     const isBankPaid = Boolean(state.cardPaidStatus?.[`${selectedCycle}__${card.id}`]);
                     const remainingTotal = isBankPaid ? 0 : rawTotal;
                     const hasAmount = remainingTotal > 0;
+                    const cardGrad = (CARD_ICON_STYLES[card.id] || { bg: "from-slate-800 to-slate-950" }).bg;
 
                     return `
-                        <button type="button" onclick="openCardDetailModal('${card.id}')" class="text-left bg-white rounded-3xl border ${isBankPaid ? "border-emerald-300 bg-emerald-50/25" : hasAmount ? "border-indigo-200 shadow-sm hover:border-indigo-400" : "border-slate-200/80 shadow-xs hover:border-slate-300"} p-3.5 flex flex-col justify-between gap-2.5 transition hover:-translate-y-0.5 active:scale-[0.99] cursor-pointer">
-                            <div class="flex items-start justify-between gap-2 w-full">
-                                ${getCardIconSvg(card)}
-                                <div class="flex flex-col items-end gap-1">
-                                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold border ${bankBadgeClass}">${card.bank}</span>
+                        <button type="button" onclick="openCardDetailModal('${card.id}')" class="group relative overflow-hidden text-left rounded-3xl aspect-[1.58/1] min-h-[168px] p-4 flex flex-col justify-between text-white bg-gradient-to-br ${cardGrad} shadow-md hover:shadow-xl transition-all duration-200 hover:-translate-y-1 active:scale-[0.99] cursor-pointer ${isBankPaid ? "ring-2 ring-emerald-400" : hasAmount ? "ring-2 ring-white/80" : "opacity-95 hover:opacity-100"}">
+                            <!-- ลวดลายพื้นหลังบัตรเครดิต -->
+                            <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10 pointer-events-none"></div>
+                            <div class="absolute -left-10 -bottom-10 w-36 h-36 rounded-full bg-black/15 pointer-events-none"></div>
+                            <div class="absolute inset-0 bg-gradient-to-tr from-black/25 via-transparent to-white/10 pointer-events-none"></div>
+
+                            <!-- แถวบน: ชื่อธนาคาร + ชิป EMV + สถานะวันจ่าย -->
+                            <div class="relative z-10 flex items-center justify-between gap-2 w-full">
+                                <div class="flex items-center gap-2">
+                                    <!-- Gold EMV Chip -->
+                                    <div class="w-8 h-6 rounded-md bg-gradient-to-br from-amber-200 via-yellow-300 to-amber-500 border border-amber-100/60 shadow-2xs flex items-center justify-center shrink-0">
+                                        <div class="w-5 h-3.5 border border-amber-700/40 rounded-[2px]"></div>
+                                    </div>
+                                    <!-- Contactless Icon -->
+                                    <svg class="w-4 h-4 text-white/75" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path d="M8.5 14.5a3.5 3.5 0 0 1 0-5M11.5 16.5a6.5 6.5 0 0 1 0-9M14.5 18.5a9.5 9.5 0 0 1 0-13"/>
+                                    </svg>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-lg bg-black/25 backdrop-blur-xs text-[10px] font-extrabold tracking-wider uppercase border border-white/15">${card.bank}</span>
                                     ${isBankPaid
-                                        ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-bold">จ่ายแล้ว ✓</span>`
-                                        : hasAmount
-                                            ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[9px] font-bold">จ่าย ${card.dueDay}</span>`
-                                            : `<span class="text-[9px] text-slate-400">จ่าย ${card.dueDay}</span>`
+                                        ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white text-[10px] font-extrabold shadow-2xs">จ่ายแล้ว ✓</span>`
+                                        : `<span class="px-2 py-0.5 rounded-lg ${hasAmount ? "bg-amber-400 text-slate-950" : "bg-white/15 text-white/90"} text-[10px] font-bold">จ่าย ${card.dueDay}</span>`
                                     }
                                 </div>
                             </div>
 
-                            <div class="space-y-0.5 w-full">
-                                <div class="text-xs font-extrabold text-slate-900 truncate">${card.name}</div>
-                                <div class="text-[11px] font-semibold text-slate-500 truncate">${card.id}${alias ? ` • ${escapeHtml(alias)}` : ""}</div>
+                            <!-- แถวกลาง: เลขหน้าบัตร 4 ตัวท้าย + ชื่อบัตร -->
+                            <div class="relative z-10 space-y-0.5 w-full my-auto pt-1">
+                                <div class="font-mono text-sm sm:text-base font-bold tracking-[0.18em] text-white/95 drop-shadow-2xs">
+                                    •••• •••• •••• ${card.last4}
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="text-xs font-extrabold tracking-wide uppercase text-white truncate">
+                                        ${card.name}${alias ? ` <span class="text-amber-200 font-semibold normal-case">(${escapeHtml(alias)})</span>` : ""}
+                                    </div>
+                                    <span class="text-[10px] text-white/75 shrink-0">สรุป ${card.cutoffDay}</span>
+                                </div>
                             </div>
 
-                            <div class="w-full pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
-                                <span class="text-[10px] font-semibold text-slate-400">${items.length} รายการ${isBankPaid && rawTotal > 0 ? ` (เดิม ${formatBaht(rawTotal)})` : ""}</span>
-                                <span class="text-xs sm:text-sm font-extrabold ${hasAmount ? "text-indigo-700" : isBankPaid ? "text-emerald-700" : "text-slate-400"}">${formatBaht(remainingTotal)}</span>
+                            <!-- แถวล่าง: จำนวนรายการ + ยอดเงินคงเหลือ -->
+                            <div class="relative z-10 w-full pt-2 border-t border-white/20 flex items-baseline justify-between gap-2">
+                                <span class="text-[11px] font-medium text-white/85">${items.length} รายการ${isBankPaid && rawTotal > 0 ? ` (เดิม ${formatBaht(rawTotal)})` : ""}</span>
+                                <span class="text-base sm:text-lg font-extrabold tracking-tight ${hasAmount ? "text-white drop-shadow-2xs" : isBankPaid ? "text-emerald-200" : "text-white/60"}">${formatBaht(remainingTotal)}</span>
                             </div>
                         </button>
                     `;
@@ -1713,16 +1735,16 @@
                 return;
             }
 
-            // มุมมองที่ 2: การ์ดเต็ม (แสดงรายการทั้งหมดบนหน้าหลักเลย)
+            // มุมมองที่ 2: การ์ดเต็ม (หัวการ์ดทรงบัตรเครดิต + รายการทั้งหมดด้านล่าง)
             grid.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4";
             grid.innerHTML = filteredCards.map(card => {
                 const items = (txByCard[card.id] || []).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
                 const rawTotal = items.reduce((s, t) => s + t.amount, 0);
                 const alias = state.cardAliases[card.id] || "";
-                const bankBadgeClass = BANK_COLORS[card.bank] || "bg-slate-100 text-slate-700 border-slate-200";
                 const isBankPaid = Boolean(state.cardPaidStatus?.[`${selectedCycle}__${card.id}`]);
                 const remainingTotal = isBankPaid ? 0 : rawTotal;
                 const hasAmount = remainingTotal > 0;
+                const cardGrad = (CARD_ICON_STYLES[card.id] || { bg: "from-slate-800 to-slate-950" }).bg;
 
                 const itemsHtml = items.length === 0
                     ? `<div class="py-4 text-center text-xs text-slate-400">ยังไม่มีรายการในรอบบิลนี้</div>`
@@ -1749,41 +1771,42 @@
                     </div>`;
 
                 return `
-                    <article class="bg-white rounded-3xl border ${isBankPaid ? "border-emerald-300 bg-emerald-50/20" : hasAmount ? "border-indigo-200 shadow-sm" : "border-slate-200/80 shadow-xs"} p-4 flex flex-col justify-between gap-3">
-                        <div class="space-y-3">
-                            <!-- Card Header with Distinct Card Icon -->
-                            <div class="flex items-start justify-between gap-2.5">
-                                <div class="flex items-start gap-3 min-w-0">
-                                    ${getCardIconSvg(card)}
-                                    <div class="min-w-0 space-y-0.5">
-                                        <div class="flex items-center flex-wrap gap-1.5">
-                                            <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${bankBadgeClass}">${card.bank}</span>
-                                            <span class="text-sm font-extrabold text-slate-900">${card.id}</span>
-                                        </div>
-                                        <div class="text-xs font-semibold text-slate-700">${card.name}${alias ? ` <span class="text-indigo-600 font-bold">• ${escapeHtml(alias)}</span>` : ""}</div>
-                                        <div class="text-[11px] text-slate-400">สรุปยอดวันที่ ${card.cutoffDay} • วันจ่ายวันที่ ${card.dueDay}</div>
+                    <article class="bg-white rounded-3xl border ${isBankPaid ? "border-emerald-300 bg-emerald-50/20" : hasAmount ? "border-indigo-200 shadow-sm" : "border-slate-200/80 shadow-xs"} overflow-hidden flex flex-col justify-between">
+                        <div>
+                            <!-- Realistic Credit Card Face Header -->
+                            <div class="relative overflow-hidden p-4 text-white bg-gradient-to-br ${cardGrad} space-y-3">
+                                <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10 pointer-events-none"></div>
+                                <div class="absolute inset-0 bg-gradient-to-tr from-black/25 via-transparent to-white/10 pointer-events-none"></div>
+
+                                <div class="relative z-10 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-7 h-5 rounded-sm bg-gradient-to-br from-amber-200 via-yellow-300 to-amber-500 border border-amber-100/60"></div>
+                                        <span class="px-2 py-0.5 rounded-md bg-black/25 text-[10px] font-extrabold tracking-wider">${card.bank}</span>
+                                        <span class="font-mono text-xs font-bold tracking-widest text-white/95">•••• ${card.last4}</span>
+                                    </div>
+                                    <button type="button" onclick="openAliasModal('${card.id}')" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition shrink-0 cursor-pointer" title="ตั้งชื่อเล่นบัตร">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                    </button>
+                                </div>
+
+                                <div class="relative z-10 flex items-end justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-extrabold tracking-wide uppercase truncate">${card.name}${alias ? ` <span class="text-amber-200 font-semibold normal-case">• ${escapeHtml(alias)}</span>` : ""}</div>
+                                        <div class="text-[11px] text-white/80">สรุปยอดวันที่ ${card.cutoffDay} • วันจ่ายวันที่ ${card.dueDay}</div>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <div class="text-[10px] text-white/80">${isBankPaid ? "จ่ายแล้ว ✓" : `ยอดรวม (${items.length})`}</div>
+                                        <div class="text-lg font-extrabold leading-tight">${formatBaht(remainingTotal)}</div>
                                     </div>
                                 </div>
-                                <button type="button" onclick="openAliasModal('${card.id}')" class="p-1.5 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 border border-slate-200/70 transition shrink-0 cursor-pointer" title="ตั้งชื่อเล่นบัตร">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                                </button>
-                            </div>
-
-                            <!-- Card Subtotal Banner -->
-                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl ${hasAmount ? "bg-indigo-50/80 border border-indigo-100" : isBankPaid ? "bg-emerald-50/80 border border-emerald-100" : "bg-slate-50 border border-slate-100"}">
-                                <div class="space-y-0.5">
-                                    <span class="text-xs font-semibold ${hasAmount ? "text-indigo-700" : isBankPaid ? "text-emerald-700" : "text-slate-500"}">${isBankPaid ? "ยอดค้างจ่าย (จ่ายแล้ว)" : `ยอดรวม (${items.length} รายการ)`}</span>
-                                    ${isBankPaid && rawTotal > 0 ? `<div class="text-[10px] text-emerald-600">ยอดบิลเดิม ${formatBaht(rawTotal)}</div>` : ""}
-                                </div>
-                                <span class="text-base font-extrabold ${hasAmount ? "text-indigo-700" : isBankPaid ? "text-emerald-700" : "text-slate-400"}">${formatBaht(remainingTotal)}</span>
                             </div>
 
                             <!-- All Transactions (No Height Limit / Full Multi-line) -->
-                            <div>${itemsHtml}</div>
+                            <div class="p-4 pt-2">${itemsHtml}</div>
                         </div>
 
                         <!-- Quick Add & Bank Paid Toggle -->
-                        <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
+                        <div class="p-4 pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
                             <button type="button" onclick="toggleCardBankPaid('${card.id}')" class="py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${isBankPaid ? "bg-emerald-600 text-white border-emerald-600" : "bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200"}">
                                 ${isBankPaid ? "จ่ายธนาคารแล้ว ✓" : "ติ๊กจ่ายธนาคาร"}
                             </button>
@@ -2166,12 +2189,14 @@
                         }
                         const isDarkBg = (lumSum / totalPixels) < 115;
 
-                        // แปลงเป็น Grayscale + เพิ่ม Contrast (และกลับสีหากเป็น Dark Mode)
-                        const contrast = 1.45;
+                        // แปลงเป็น Grayscale + ดึงตัวอักษรสีเทาอ่อนให้เข้มขึ้น (และกลับสีหากเป็น Dark Mode)
+                        const contrast = 1.65;
                         for (let i = 0; i < d.length; i += 4) {
                             let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
                             if (isDarkBg) gray = 255 - gray;
-                            gray = (gray - 128) * contrast + 128;
+                            // กดโทนสีเทาอ่อน (เช่นเลขบัตร 4417-70xx-xxxx-5521 ใน KBank LIVE) ให้เข้มขึ้นก่อนเพิ่ม Contrast
+                            if (gray > 95 && gray < 225) gray = gray * 0.72;
+                            gray = (gray - 135) * contrast + 135;
                             gray = Math.max(0, Math.min(255, gray));
                             d[i] = d[i + 1] = d[i + 2] = gray;
                         }
@@ -2191,6 +2216,69 @@
                 s = s.replace(/([\u0E00-\u0E7F])\s+([\u0E00-\u0E7F])/g, "$1$2");
             }
             return s.trim();
+        }
+
+        function matchCardFromOcrText(rawStr) {
+            const text = String(rawStr || "");
+            const upper = text.toUpperCase();
+            // รองรับกรณี OCR อ่านตัวเลขเพี้ยนเล็กน้อย เช่น O->0, I/l->1, S->5, B->8
+            const normalizedDigitsText = upper.replace(/(?<=\d|[xX*\-])O(?=\d|[xX*\-])/g, "0");
+
+            // 1. ค้นหาจากเลขท้าย 4 ตัวหลังเครื่องหมาย x / * / - (เช่น 4417-70xx-xxxx-5521 หรือ X-4889)
+            const maskedMatches = normalizedDigitsText.matchAll(/(?:[xX*]{2,4}[\-\s]?|ลงท้าย\s*|หมายเลข\s*[xX*\-\s]*|บัตร\s*[xX*\-\s]*)(\d{4})(?!\d)/g);
+            for (const m of maskedMatches) {
+                const found = MASTER_CARDS.find(c => c.last4 === m[1]);
+                if (found) return found;
+            }
+
+            // 2. ค้นหาเลขท้าย 4 ตัวตรงๆ ที่มีอยู่ใน MASTER_CARDS (ไม่ตรงกับปี 2568/2569/2026)
+            for (const card of MASTER_CARDS) {
+                if (new RegExp(`(?:^|\\D)${card.last4}(?:\\D|$)`).test(normalizedDigitsText)) {
+                    return card;
+                }
+            }
+
+            // 3. หากเลขท้าย 4 ตัวจางจนอ่านไม่ออก ให้จับคู่จาก "ธนาคาร + ชื่อหน้าบัตร" (เช่น KBank + PLUSTINUM)
+            const bankAliases = [
+                { bank: "KBANK", re: /\b(?:KBANK|K\s*BANK|กสิกร|K\s*PLUS)\b/i },
+                { bank: "KRUNGSRI", re: /\b(?:KRUNGSRI|กรุงศรี|UCHOOSE|THE\s*1)\b/i },
+                { bank: "UOB", re: /\b(?:UOB|ยูโอบี|TMRW)\b/i },
+                { bank: "TTB", re: /\b(?:TTB|ทีทีบี|ทหารไทย)\b/i },
+                { bank: "KTC", re: /\b(?:KTC|เคทีซี)\b/i },
+                { bank: "BBL", re: /\b(?:BBL|กรุงเทพ|BANGKOK\s*BANK)\b/i },
+                { bank: "AEON", re: /\b(?:AEON|อิออน)\b/i },
+                { bank: "ICBC", re: /\b(?:ICBC|ไอซีบีซี)\b/i }
+            ];
+            let detectedBank = null;
+            for (const b of bankAliases) {
+                if (b.re.test(text)) {
+                    detectedBank = b.bank;
+                    break;
+                }
+            }
+
+            // ค้นหาชื่อหน้าบัตรที่เฉพาะเจาะจง (เรียงชื่อยาวก่อนเพื่อความแม่นยำ)
+            const cardsByNameLen = MASTER_CARDS.slice().sort((a, b) => b.name.length - a.name.length);
+            for (const card of cardsByNameLen) {
+                if (card.name.length < 4) continue; // ข้ามชื่อสั้น 3 ตัวอักษรเช่น NOW, JCB ถ้าไม่มีชื่อธนาคารกำกับ
+                const escapedName = card.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*");
+                if (new RegExp(`\\b${escapedName}\\b`, "i").test(upper)) {
+                    if (!detectedBank || card.bank === detectedBank) return card;
+                }
+            }
+
+            // กรณีชื่อสั้น (เช่น JCB, NOW) ต้องตรงกับธนาคารที่ตรวจพบด้วย
+            if (detectedBank) {
+                for (const card of cardsByNameLen) {
+                    if (card.bank !== detectedBank) continue;
+                    const escapedName = card.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*");
+                    if (new RegExp(`\\b${escapedName}\\b`, "i").test(upper)) {
+                        return card;
+                    }
+                }
+            }
+
+            return null;
         }
 
         function parseSlipOcrText(rawText) {
@@ -2289,20 +2377,8 @@
                 }
             }
 
-            // 3. จับคู่เลขท้ายบัตร 4 หลักกับ MASTER_CARDS
-            let matchedCard = null;
-            const explicitLast4 = joined.match(/(?:[xX*]{1,4}[\-\s]?|ลงท้าย\s*|บัตร\s*[xX*\-\s]*)(\d{4})/);
-            if (explicitLast4) {
-                matchedCard = MASTER_CARDS.find(c => c.last4 === explicitLast4[1]) || null;
-            }
-            if (!matchedCard) {
-                for (const card of MASTER_CARDS) {
-                    if (new RegExp(`(?:^|\\D)${card.last4}(?:\\D|$)`).test(joined)) {
-                        matchedCard = card;
-                        break;
-                    }
-                }
-            }
+            // 3. จับคู่เลขท้ายบัตร 4 หลัก หรือ ชื่อธนาคาร+ชื่อหน้าบัตร กับ MASTER_CARDS
+            const matchedCard = matchCardFromOcrText(joined);
 
             // 4. ดึงชื่อร้านค้า / ผู้รับโอน / บันทึกช่วยจำ
             let note = "";
@@ -3133,20 +3209,7 @@
                 .replace(/(?:หากไม่ได้ทำรายการ|หากไม่ได้ใช้|หากท่านไม่ได้ทำรายการ|หากไม่ถูกต้อง|ติดต่อ|สอบถาม|โทร\.?|call|if unauthorized|please call|วงเงินคงเหลือ[\s\S]*|available\s*credit[\s\S]*)/gi, "")
                 .trim();
 
-            let matchedCard = null;
-            const explicitLast4Match = cleanBody.match(/(?:[xX*]{1,4}[\-\s]?|ลงท้าย\s*|หมายเลข\s*[xX*\-\s]*|บัตร\s*[xX*\-\s]*)(\d{4})(?:\b|@)/);
-            if (explicitLast4Match) {
-                matchedCard = MASTER_CARDS.find(c => c.last4 === explicitLast4Match[1]) || null;
-            }
-            if (!matchedCard) {
-                for (const card of MASTER_CARDS) {
-                    const re = new RegExp(`(?:^|\\D)${card.last4}(?:\\D|$)`);
-                    if (re.test(cleanBody)) {
-                        matchedCard = card;
-                        break;
-                    }
-                }
-            }
+            const matchedCard = matchCardFromOcrText(cleanBody);
 
             let amount = null;
             const amtPatterns = [
