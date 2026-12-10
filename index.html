@@ -366,7 +366,7 @@
                                 ดึงข้อมูล
                             </button>
                         </div>
-                        <textarea id="txQuickSmsInput" rows="2" oninput="onQuickSmsInputPaste()" placeholder="วางข้อความ เช่น มีการใช้บัตรยูโอบี X-4889 ที่ SUSHIRO GH(TH)ONE BANGKOK THB 1,588.00" class="w-full px-3 py-2 rounded-xl bg-white border border-violet-200 text-xs text-slate-800 focus:border-violet-500 outline-none resize-none"></textarea>
+                        <textarea id="txQuickSmsInput" rows="2" oninput="onQuickSmsInputPaste()" onpaste="setTimeout(applyQuickSmsInTxModal, 30)" onchange="applyQuickSmsInTxModal()" placeholder="วางข้อความ เช่น มีการใช้บัตรยูโอบี X-4889 ที่ SUSHIRO GH(TH)ONE BANGKOK THB 1,588.00" class="w-full px-3 py-2 rounded-xl bg-white border border-violet-200 text-xs text-slate-800 focus:border-violet-500 outline-none resize-none"></textarea>
                     </div>
 
                     <!-- Tesseract.js v5 Slip OCR Scanner Box -->
@@ -786,13 +786,18 @@
 
                 <!-- SMS Input Textarea -->
                 <div class="space-y-1.5">
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <label for="smsRawTextarea" class="block text-xs font-bold text-slate-700">วางข้อความ SMS ที่นี่</label>
-                        <button type="button" onclick="pasteSmsFromClipboard()" class="text-xs font-bold text-violet-600 hover:text-violet-800 cursor-pointer">
-                            วางจากคลิปบอร์ด
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="parseSmsImportTextarea()" class="px-2.5 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 text-violet-800 text-xs font-bold cursor-pointer">
+                                แกะข้อความ
+                            </button>
+                            <button type="button" onclick="pasteSmsFromClipboard()" class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer">
+                                วางจากคลิปบอร์ด
+                            </button>
+                        </div>
                     </div>
-                    <textarea id="smsRawTextarea" rows="4" oninput="parseSmsImportTextarea()" placeholder="ตัวอย่าง:&#10;มีการใช้บัตรยูโอบี X-4889 ที่ SUSHIRO GH(TH)ONE BANGKOK THB 1,588.00 หากไม่ได้ทำรายการติดต่อ 02-285-1573" class="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none resize-y"></textarea>
+                    <textarea id="smsRawTextarea" rows="4" oninput="parseSmsImportTextarea()" onpaste="setTimeout(parseSmsImportTextarea, 30)" onkeyup="parseSmsImportTextarea()" onchange="parseSmsImportTextarea()" placeholder="ตัวอย่าง:&#10;Your credit card 2362 spends 342 THB at 10/12,18:00 at LINEPAY*PF_LINE MAN WO BANGKOK THA." class="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none resize-y"></textarea>
                 </div>
 
                 <!-- Live Parsed Preview List -->
@@ -2302,135 +2307,62 @@
             };
 
             const keywordAmtRegex = /(?:จำนวน(?:เงิน)?|ยอด(?:เงิน|โอน|ชำระ|สุทธิ|รวม)?|amount(?:\s*is)?|total|thb|฿)\s*[:：]?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))/gi;
-            let m;
-            while ((m = keywordAmtRegex.exec(joined)) !== null) {
-                addCand(parseFloat(m[1].replace(/,/g, "")), 100);
+            for (const m of joined.matchAll(keywordAmtRegex)) {
+                addCand(parseFloat(m[1].replace(/,/g, "")), 10);
             }
 
-            const suffixAmtRegex = /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))\s*(?:บาท|บ\.|thb|thai\s*baht|฿)/gi;
-            while ((m = suffixAmtRegex.exec(joined)) !== null) {
-                addCand(parseFloat(m[1].replace(/,/g, "")), 90);
+            const trailingUnitRegex = /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))\s*(?:บาท|baht|thb|฿)/gi;
+            for (const m of joined.matchAll(trailingUnitRegex)) {
+                addCand(parseFloat(m[1].replace(/,/g, "")), 9);
             }
 
-            const genericDecRegex = /([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/g;
-            while ((m = genericDecRegex.exec(joined)) !== null) {
-                addCand(parseFloat(m[1].replace(/,/g, "")), 50);
+            const decimalRegex = /(?<![\d.\-])([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})(?![\d.])/g;
+            for (const m of joined.matchAll(decimalRegex)) {
+                addCand(parseFloat(m[1].replace(/,/g, "")), 6);
             }
 
-            candidates.sort((a, b) => (b.score - a.score) || (b.value - a.value));
+            candidates.sort((a, b) => b.score - a.score);
             const bestAmount = candidates.length > 0 ? candidates[0].value : null;
 
-            // 2. ค้นหาวันที่ (รองรับวันที่ไทย, อังกฤษ และ DD/MM/YYYY)
-            let parsedDate = null;
-            const thaiMonthMap = {
-                "ม.ค.": 1, "มค": 1, "มกราคม": 1,
-                "ก.พ.": 2, "กพ": 2, "กุมภาพันธ์": 2,
-                "มี.ค.": 3, "มีค": 3, "มีนาคม": 3,
-                "เม.ย.": 4, "เมย": 4, "เมษายน": 4,
-                "พ.ค.": 5, "พค": 5, "พฤษภาคม": 5,
-                "มิ.ย.": 6, "มิย": 6, "มิถุนายน": 6,
-                "ก.ค.": 7, "กค": 7, "กรกฎาคม": 7,
-                "ส.ค.": 8, "สค": 8, "สิงหาคม": 8,
-                "ก.ย.": 9, "กย": 9, "กันยายน": 9,
-                "ต.ค.": 10, "ตค": 10, "ตุลาคม": 10,
-                "พ.ย.": 11, "พย": 11, "พฤศจิกายน": 11,
-                "ธ.ค.": 12, "ธค": 12, "ธันวาคม": 12
-            };
-            const thaiDateMatch = joined.match(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)\s*(\d{2,4})/);
-            if (thaiDateMatch) {
-                const d = parseInt(thaiDateMatch[1], 10);
-                const mo = thaiMonthMap[thaiDateMatch[2]];
-                let y = parseInt(thaiDateMatch[3], 10);
-                if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
-                else if (y > 2400) y -= 543;
-                if (mo && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
-                    parsedDate = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                }
-            }
+            // 2. ค้นหาวันที่
+            const parsedDate = parseDateFromAnyText(joined) || getTodayIso();
 
-            if (!parsedDate) {
-                const engMonths = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-                const engMatch = joined.match(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{2,4})/i);
-                if (engMatch) {
-                    const d = parseInt(engMatch[1], 10);
-                    const mo = engMonths[engMatch[2].toLowerCase().slice(0, 3)];
-                    let y = parseInt(engMatch[3], 10);
-                    if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
-                    else if (y > 2400) y -= 543;
-                    if (mo && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
-                        parsedDate = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                    }
-                }
-            }
-
-            if (!parsedDate) {
-                const slashMatch = joined.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
-                if (slashMatch) {
-                    const d = parseInt(slashMatch[1], 10);
-                    const mo = parseInt(slashMatch[2], 10);
-                    let y = parseInt(slashMatch[3], 10);
-                    if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
-                    else if (y > 2400) y -= 543;
-                    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
-                        parsedDate = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                    }
-                }
-            }
-
-            // 3. จับคู่เลขท้ายบัตร 4 หลัก หรือ ชื่อธนาคาร+ชื่อหน้าบัตร กับ MASTER_CARDS
+            // 3. ค้นหาบัตรเครดิต
             const matchedCard = matchCardFromOcrText(joined);
 
-            // 4. ดึงชื่อร้านค้า / ผู้รับโอน / บันทึกช่วยจำ
-            let note = "";
-            const notePatterns = [
-                /(?:บันทึกช่วยจำ|หมายเหตุ|memo|note)\s*[:：]?\s*(.+)/i,
-                /(?:ไปยัง|ผู้รับเงิน|ถึง|ร้านค้า|merchant|to)\s*[:：]?\s*(.+)/i
-            ];
-            for (const pat of notePatterns) {
-                const nm = joined.match(pat);
-                if (nm && nm[1] && nm[1].trim().length >= 2) {
-                    note = nm[1].trim();
-                    break;
+            // 4. ค้นหาชื่อร้านค้า / รายละเอียด
+            let merchant = "";
+            for (const line of lines) {
+                const m1 = line.match(/(?:ที่|ร้านค้า|ผู้รับเงิน|ไปยัง|merchant|at)\s*[:：]?\s*(.+)/i);
+                if (m1 && m1[1]) {
+                    const candidate = m1[1].replace(/\s*(?:จำนวน|ยอด|thb|฿|บาท|for\s+enquiry).*$/i, "").trim();
+                    if (candidate.length >= 2 && !/^\d{1,2}\/\d{1,2}/.test(candidate)) {
+                        merchant = candidate;
+                        break;
+                    }
                 }
             }
-            if (!note) {
-                const usefulLine = lines.find(l =>
+            if (!merchant) {
+                const meaningful = lines.filter(l =>
                     l.length >= 3 &&
-                    !/^(?:โอนเงินสำเร็จ|ชำระเงินสำเร็จ|ทำรายการสำเร็จ|จำนวนเงิน|ค่าธรรมเนียม|รหัสอ้างอิง|เลขที่รายการ|วันที่|เวลา|detail|spending)/i.test(l) &&
-                    !/^[0-9\s.,:\-\/]+$/.test(l)
+                    !/^(?:จำนวน|ยอด|วันที่|เวลา|เลขที่|รหัส|อ้างอิง|รายการสำเร็จ|โอนเงินสำเร็จ|ชำระเงินสำเร็จ)/i.test(l)
                 );
-                note = usefulLine || "";
+                merchant = meaningful.slice(0, 2).join(" • ").slice(0, 140);
             }
 
             return {
                 amount: bestAmount,
-                candidates: candidates.slice(0, 6).map(c => c.value),
+                candidates: candidates.map(c => c.value),
                 date: parsedDate,
                 card: matchedCard,
-                note: note.slice(0, 120),
-                cleanedText: joined
+                note: merchant,
+                cleanedText: lines.join("\n")
             };
         }
 
-        function applyCandidateAmount(val) {
-            const num = Number(val);
-            if (!Number.isFinite(num) || num <= 0) return;
-            document.getElementById("txAmountInput").value = num.toFixed(2);
-            const parsedAmtEl = document.getElementById("slipParsedAmount");
-            if (parsedAmtEl) parsedAmtEl.textContent = formatBaht(num);
-            updateInstallmentPreview();
-            updateSplitPreview();
-            showToast(`เลือกยอดเงิน ${formatBaht(num)} แล้ว`, "info");
-        }
-
         async function handleSlipUpload(event) {
-            const file = event.target.files?.[0];
+            const file = event?.target?.files?.[0];
             if (!file) return;
-
-            if (typeof window.Tesseract === "undefined") {
-                showToast("ยังโหลดไลบรารี Tesseract.js ไม่เสร็จ กรุณาลองใหม่อีกครั้ง", "error");
-                return;
-            }
 
             const statusBox = document.getElementById("slipOcrStatusBox");
             const statusText = document.getElementById("slipOcrStatusText");
@@ -2441,689 +2373,466 @@
 
             statusBox.classList.remove("hidden");
             resultPreview.classList.add("hidden");
-            uploadBtn.disabled = true;
-            uploadBtn.textContent = "กำลังอ่านสลิป...";
-            statusText.textContent = "กำลังปรับความคมชัดรูปสลิป...";
-            percentText.textContent = "15%";
-            progressBar.style.width = "15%";
+            if (uploadBtn) uploadBtn.disabled = true;
 
             try {
+                statusText.textContent = "กำลังปรับความคมชัดรูปภาพ...";
+                percentText.textContent = "10%";
+                progressBar.style.width = "10%";
+
                 const { canvas, dataUrl } = await preprocessSlipForTesseract(file);
                 document.getElementById("slipThumbImg").src = dataUrl;
 
-                const result = await window.Tesseract.recognize(canvas, "tha+eng", {
+                if (typeof Tesseract === "undefined") {
+                    throw new Error("ไม่สามารถโหลดไลบรารี Tesseract OCR ได้ กรุณาตรวจสอบอินเทอร์เน็ต");
+                }
+
+                const worker = await Tesseract.createWorker("tha+eng", 1, {
                     logger: (m) => {
-                        if (m.status === "recognizing text") {
-                            const pct = Math.max(20, Math.min(98, Math.round((m.progress || 0) * 100)));
-                            statusText.textContent = "กำลังอ่านข้อความจากสลิป (ไทย + อังกฤษ)...";
+                        if (m && m.status) {
+                            const pct = Math.min(99, Math.max(15, Math.round((m.progress || 0) * 100)));
+                            statusText.textContent = m.status === "recognizing text" ? "กำลังอ่านข้อความจากสลิป..." : m.status;
                             percentText.textContent = `${pct}%`;
                             progressBar.style.width = `${pct}%`;
                         }
                     }
                 });
 
-                const parsed = parseSlipOcrText(result?.data?.text || "");
+                const ret = await worker.recognize(canvas);
+                await worker.terminate();
+
+                statusText.textContent = "อ่านสลิปเรียบร้อยแล้ว ✓";
+                percentText.textContent = "100%";
+                progressBar.style.width = "100%";
+
+                const parsed = parseSlipOcrText(ret?.data?.text || "");
+                document.getElementById("slipParsedAmount").textContent = parsed.amount ? formatBaht(parsed.amount) : "ไม่พบยอดเงิน";
+                document.getElementById("slipParsedDate").textContent = formatThaiDateShort(parsed.date);
+                document.getElementById("slipParsedCard").textContent = parsed.card ? `${parsed.card.id} ${parsed.card.name}` : "ไม่ระบุในสลิป";
+                document.getElementById("slipParsedNote").textContent = parsed.note || "-";
+                document.getElementById("slipRawTextBox").textContent = parsed.cleanedText || "(ไม่พบข้อความ)";
 
                 if (parsed.amount) {
-                    document.getElementById("txAmountInput").value = parsed.amount.toFixed(2);
+                    document.getElementById("txAmountInput").value = parsed.amount;
                 }
                 if (parsed.date) {
                     document.getElementById("txDateInput").value = parsed.date;
                 }
-                if (parsed.card && currentTxMode === "card") {
+                if (parsed.card) {
+                    setTxMode("card");
                     document.getElementById("txCardSelect").value = parsed.card.id;
                 }
                 if (parsed.note) {
                     document.getElementById("txNoteInput").value = parsed.note;
                 }
 
-                updateAutoCyclePreview();
-                updateInstallmentPreview();
-                updateSplitPreview();
-
-                document.getElementById("slipParsedAmount").textContent = parsed.amount ? formatBaht(parsed.amount) : "ไม่พบยอดเงิน";
-                document.getElementById("slipParsedDate").textContent = parsed.date ? formatThaiDateShort(parsed.date) : "ไม่พบวันที่";
-                document.getElementById("slipParsedCard").textContent = parsed.card ? `${parsed.card.id} ${parsed.card.name}` : "-";
-                document.getElementById("slipParsedNote").textContent = parsed.note || "-";
-                document.getElementById("slipRawTextBox").textContent = parsed.cleanedText || "(ไม่พบข้อความ)";
-
                 const chipsBox = document.getElementById("slipAmountChipsBox");
                 const chipsEl = document.getElementById("slipAmountChips");
                 if (parsed.candidates.length > 1) {
                     chipsBox.classList.remove("hidden");
-                    chipsEl.innerHTML = parsed.candidates.map(v =>
-                        `<button type="button" onclick="applyCandidateAmount(${v})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-[11px] font-bold transition cursor-pointer">${formatBaht(v)}</button>`
+                    chipsEl.innerHTML = parsed.candidates.map(val =>
+                        `<button type="button" onclick="selectSlipCandidateAmount(${val})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-xs font-bold transition cursor-pointer">${formatBaht(val)}</button>`
                     ).join("");
                 } else {
                     chipsBox.classList.add("hidden");
                 }
 
-                percentText.textContent = "100%";
-                progressBar.style.width = "100%";
-                statusText.textContent = "อ่านสลิปเรียบร้อยแล้ว!";
-                resultPreview.classList.remove("hidden");
-                showToast("อ่านข้อมูลจากสลิปเรียบร้อยแล้ว!", "success");
-            } catch (err) {
-                console.error("Slip OCR Error:", err);
-                statusText.textContent = "ไม่สามารถอ่านสลิปได้ กรุณาลองใหม่";
-                showToast("อ่านสลิปไม่สำเร็จ: " + (err.message || "Error"), "error");
-            } finally {
-                uploadBtn.disabled = false;
-                uploadBtn.textContent = "เลือกรูปสลิป";
-            }
-        }
-
-        function renderAll() {
-            renderCycleDropdown();
-            renderKpis();
-            renderPage1();
-            renderPage2();
-            renderPage3();
-            if (!document.getElementById("cardDetailModal")?.classList.contains("hidden")) {
-                renderCardDetailModal();
-            }
-        }
-
-        // =========================================================================
-        // 7. SPLIT EXPENSE, INSTALLMENT HELPERS & MODAL / CRUD HANDLERS
-        // =========================================================================
-        function openModal(id) {
-            document.getElementById(id)?.classList.remove("hidden");
-        }
-
-        function closeModal(id) {
-            document.getElementById(id)?.classList.add("hidden");
-        }
-
-        function renderSplitPeopleChips() {
-            const chipsEl = document.getElementById("txSplitPeopleChips");
-            if (!chipsEl) return;
-            const people = sanitizePeopleList(state.people);
-            chipsEl.innerHTML = people.map(p => {
-                const isSelected = selectedSplitPeople.includes(p);
-                const safeArg = escapeHtml(p).replace(/'/g, "\\'");
-                const cls = isSelected
-                    ? "bg-sky-600 text-white border-sky-600 shadow-2xs"
-                    : "bg-white text-slate-700 border-slate-200 hover:bg-sky-50";
-                return `<button type="button" onclick="toggleSplitPersonChip('${safeArg}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${cls}">${isSelected ? "✓ " : ""}${escapeHtml(p)}</button>`;
-            }).join("");
-        }
-
-        function renderSplitCustomInputs() {
-            const listEl = document.getElementById("txSplitCustomList");
-            if (!listEl) return;
-            if (splitMode !== "custom" || selectedSplitPeople.length === 0) {
-                listEl.classList.add("hidden");
-                listEl.innerHTML = "";
-                return;
-            }
-            listEl.classList.remove("hidden");
-            listEl.innerHTML = selectedSplitPeople.map(p => {
-                const safeArg = escapeHtml(p).replace(/'/g, "\\'");
-                const val = splitCustomAmounts[p] !== undefined ? splitCustomAmounts[p] : "";
-                return `
-                    <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-sky-200">
-                        <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(p)}</span>
-                        <div class="flex items-center gap-1.5">
-                            <input type="number" step="0.01" min="0" value="${val}" oninput="updateSplitCustomAmount('${safeArg}', this.value)" placeholder="0.00" class="w-28 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-right text-slate-900 outline-none focus:border-sky-500">
-                            <span class="text-[11px] text-slate-500">บาท</span>
-                        </div>
-                    </div>
-                `;
-            }).join("");
-        }
-
-        function toggleSplitPeople() {
-            const isSplit = Boolean(document.getElementById("txIsSplit")?.checked);
-            const fields = document.getElementById("txSplitFields");
-            const singleGroup = document.getElementById("txSinglePersonGroup");
-            const singleSelect = document.getElementById("txPersonSelect");
-
-            if (isSplit) {
-                fields?.classList.remove("hidden");
-                singleGroup?.classList.add("opacity-40", "pointer-events-none");
-                if (singleSelect) singleSelect.required = false;
-                if (selectedSplitPeople.length < 2) {
-                    const currentPerson = singleSelect?.value || DEFAULT_PEOPLE[0];
-                    const people = sanitizePeopleList(state.people);
-                    const second = people.find(p => p !== currentPerson) || DEFAULT_PEOPLE[1];
-                    selectedSplitPeople = Array.from(new Set([currentPerson, second]));
-                }
-                renderSplitPeopleChips();
-                renderSplitCustomInputs();
+                updateAutoCyclePreview();
+                updateInstallmentPreview();
                 updateSplitPreview();
-            } else {
-                fields?.classList.add("hidden");
-                singleGroup?.classList.remove("opacity-40", "pointer-events-none");
-                if (singleSelect) singleSelect.required = true;
+                resultPreview.classList.remove("hidden");
+                showToast("สแกนข้อมูลจากสลิปเรียบร้อยแล้ว", "success");
+            } catch (err) {
+                console.error("Slip OCR error:", err);
+                statusText.textContent = "อ่านสลิปไม่สำเร็จ: " + (err.message || err);
+                showToast("อ่านสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
+            } finally {
+                if (uploadBtn) uploadBtn.disabled = false;
             }
         }
 
-        function toggleSplitPersonChip(person) {
-            const idx = selectedSplitPeople.indexOf(person);
-            if (idx >= 0) {
-                selectedSplitPeople.splice(idx, 1);
-                delete splitCustomAmounts[person];
-            } else {
-                selectedSplitPeople.push(person);
+        function selectSlipCandidateAmount(val) {
+            const input = document.getElementById("txAmountInput");
+            if (input) {
+                input.value = val;
+                updateInstallmentPreview();
+                updateSplitPreview();
             }
-            renderSplitPeopleChips();
-            renderSplitCustomInputs();
-            updateSplitPreview();
-        }
-
-        function applyQuickSplitPreset(names) {
-            const people = sanitizePeopleList(state.people);
-            const valid = names.filter(n => people.includes(n));
-            if (valid.length < 2) {
-                showToast("ไม่พบรายชื่อที่ตรงกับชุดหารด่วนนี้", "error");
-                return;
-            }
-            selectedSplitPeople = [...valid];
-            splitCustomAmounts = {};
-            setSplitMode("equal");
-            renderSplitPeopleChips();
-            updateSplitPreview();
-            showToast(`เลือกหารด่วน: ${valid.join(" + ")} (หารเท่ากัน)`, "info");
-        }
-
-        function clearSplitSelection() {
-            selectedSplitPeople = [];
-            splitCustomAmounts = {};
-            renderSplitPeopleChips();
-            renderSplitCustomInputs();
-            updateSplitPreview();
-        }
-
-        function setSplitMode(mode) {
-            splitMode = mode === "custom" ? "custom" : "equal";
-            const equalBtn = document.getElementById("splitModeEqualBtn");
-            const customBtn = document.getElementById("splitModeCustomBtn");
-            if (equalBtn && customBtn) {
-                if (splitMode === "equal") {
-                    equalBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
-                    customBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
-                } else {
-                    customBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
-                    equalBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
-                }
-            }
-            renderSplitCustomInputs();
-            updateSplitPreview();
-        }
-
-        function updateSplitCustomAmount(person, val) {
-            splitCustomAmounts[person] = val;
-            updateSplitPreview();
-        }
-
-        function getSplitAllocations(totalAmount) {
-            if (selectedSplitPeople.length < 2) return null;
-            const exactTotal = Math.round(totalAmount * 100) / 100;
-
-            if (splitMode === "equal") {
-                const count = selectedSplitPeople.length;
-                const base = Math.floor((exactTotal / count) * 100) / 100;
-                let running = 0;
-                return selectedSplitPeople.map((person, idx) => {
-                    const amt = idx === count - 1
-                        ? Math.round((exactTotal - running) * 100) / 100
-                        : base;
-                    running = Math.round((running + amt) * 100) / 100;
-                    return { person, amount: amt };
-                });
-            }
-
-            return selectedSplitPeople.map(person => ({
-                person,
-                amount: Math.round((parseFloat(splitCustomAmounts[person] || "0") || 0) * 100) / 100
-            }));
-        }
-
-        function updateSplitPreview() {
-            const isSplit = Boolean(document.getElementById("txIsSplit")?.checked);
-            const previewEl = document.getElementById("txSplitPreview");
-            if (!isSplit || !previewEl) return;
-
-            const total = parseFloat(document.getElementById("txAmountInput")?.value || "0");
-            if (selectedSplitPeople.length < 2) {
-                previewEl.innerHTML = `<span class="text-rose-600 font-semibold">กรุณาเลือกผู้รับผิดชอบอย่างน้อย 2 คน</span>`;
-                return;
-            }
-            if (!Number.isFinite(total) || total <= 0) {
-                previewEl.innerHTML = `<span class="text-slate-500">เลือกแล้ว ${selectedSplitPeople.length} คน (${selectedSplitPeople.map(escapeHtml).join(", ")}) — กรอกจำนวนเงินเพื่อดูยอดหาร</span>`;
-                return;
-            }
-
-            const allocs = getSplitAllocations(total) || [];
-            const allocSum = Math.round(allocs.reduce((s, a) => s + a.amount, 0) * 100) / 100;
-            const diff = Math.round((total - allocSum) * 100) / 100;
-
-            const breakdown = allocs.map(a => `<span class="inline-block mr-2"><strong>${escapeHtml(a.person)}:</strong> ${formatBaht(a.amount)}</span>`).join("");
-            const diffNote = splitMode === "custom" && Math.abs(diff) > 0.009
-                ? `<div class="text-rose-600 font-bold">ยอดรวมที่กรอก (${formatBaht(allocSum)}) ยังไม่ตรงกับยอดรวมหลัก (${formatBaht(total)}) — ส่วนต่าง ${formatBaht(diff)}</div>`
-                : `<div class="text-emerald-700 font-bold">✓ ยอดแบ่งจ่ายครบตรงตามยอดรวม ${formatBaht(allocSum)}</div>`;
-
-            previewEl.innerHTML = `
-                <div class="font-bold text-sky-950">แบ่งจ่าย ${allocs.length} คน:</div>
-                <div class="text-[11px] text-slate-700 leading-relaxed">${breakdown}</div>
-                ${diffNote}
-            `;
-        }
-
-        function populateTxSelects() {
-            const cardSelect = document.getElementById("txCardSelect");
-            if (cardSelect) {
-                cardSelect.innerHTML = MASTER_CARDS.map(c => {
-                    const alias = state.cardAliases[c.id] ? ` (${state.cardAliases[c.id]})` : "";
-                    return `<option value="${c.id}">${c.id} — ${c.name}${alias} [สรุป ${c.cutoffDay} / จ่าย ${c.dueDay}]</option>`;
-                }).join("");
-            }
-
-            const personSelect = document.getElementById("txPersonSelect");
-            if (personSelect) {
-                const people = sanitizePeopleList(state.people);
-                personSelect.innerHTML = people.map(p =>
-                    `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`
-                ).join("");
-            }
-        }
-
-        function getSelectedInstallmentAmountMode() {
-            const checked = document.querySelector('input[name="installmentAmountMode"]:checked');
-            return checked ? checked.value : "total";
-        }
-
-        function setInstallmentPreset(months) {
-            const totalEl = document.getElementById("txInstallmentTotal");
-            const startEl = document.getElementById("txInstallmentStart");
-            if (totalEl) totalEl.value = months;
-            if (startEl && Number(startEl.value) > months) startEl.value = 1;
-            updateInstallmentPreview();
-        }
-
-        function toggleInstallmentOptions() {
-            const isInst = Boolean(document.getElementById("txIsInstallment")?.checked);
-            const fields = document.getElementById("txInstallmentFields");
-            const submitBtn = document.getElementById("txSubmitBtn");
-            const amountLabel = document.getElementById("txAmountLabel");
-
-            if (isInst) {
-                fields?.classList.remove("hidden");
-                if (submitBtn) submitBtn.textContent = "บันทึกรายการผ่อนทั้งหมด";
-            } else {
-                fields?.classList.add("hidden");
-                if (submitBtn) submitBtn.textContent = "บันทึกรายการ";
-                if (amountLabel) amountLabel.textContent = "จำนวนเงิน (บาท)";
-            }
-            updateInstallmentPreview();
-        }
-
-        function updateInstallmentPreview() {
-            const isInst = Boolean(document.getElementById("txIsInstallment")?.checked);
-            const previewEl = document.getElementById("txInstallmentPreview");
-            const amountLabel = document.getElementById("txAmountLabel");
-            if (!isInst || !previewEl) return;
-
-            const mode = getSelectedInstallmentAmountMode();
-            if (amountLabel) {
-                amountLabel.textContent = mode === "monthly"
-                    ? "ยอดผ่อนต่องวด (บาท/เดือน)"
-                    : "ยอดเต็มทั้งหมดก่อนหารงวด (บาท)";
-            }
-
-            const rawAmt = parseFloat(document.getElementById("txAmountInput")?.value || "0");
-            const totalTerms = Math.max(2, Math.min(60, parseInt(document.getElementById("txInstallmentTotal")?.value || "10", 10) || 10));
-            const startTerm = Math.max(1, Math.min(totalTerms, parseInt(document.getElementById("txInstallmentStart")?.value || "1", 10) || 1));
-            const countToCreate = totalTerms - startTerm + 1;
-
-            const dateVal = document.getElementById("txDateInput")?.value || getTodayIso();
-            const cardVal = document.getElementById("txCardSelect")?.value || MASTER_CARDS[0].id;
-            const firstCycle = calculateBillingCycle(dateVal, "card", cardVal);
-            const lastCycle = addMonthsToCycle(firstCycle, countToCreate - 1);
-
-            if (!Number.isFinite(rawAmt) || rawAmt <= 0) {
-                previewEl.innerHTML = `<span class="text-slate-500">กรอกจำนวนเงินเพื่อคำนวณยอดผ่อน ${countToCreate} งวด (${startTerm}/${totalTerms} ถึง ${totalTerms}/${totalTerms})</span>`;
-                return;
-            }
-
-            const perMonth = mode === "monthly"
-                ? Math.round(rawAmt * 100) / 100
-                : Math.round((rawAmt / totalTerms) * 100) / 100;
-            const totalCreatedSum = mode === "monthly"
-                ? Math.round(perMonth * countToCreate * 100) / 100
-                : (startTerm === 1 ? Math.round(rawAmt * 100) / 100 : Math.round(perMonth * countToCreate * 100) / 100);
-
-            previewEl.innerHTML = `
-                <div class="font-bold text-amber-950">จะสร้างอัตโนมัติ ${countToCreate} งวด (งวดที่ ${startTerm}/${totalTerms} ถึง ${totalTerms}/${totalTerms})</div>
-                <div class="text-slate-700">ยอดผ่อนต่องวด: <strong class="text-indigo-700">${formatBaht(perMonth)}</strong> • รวมงวดที่จะสร้าง: <strong>${formatBaht(totalCreatedSum)}</strong></div>
-                <div class="text-[11px] text-slate-500">ตั้งแต่รอบบิล <strong>${formatThaiCycle(firstCycle)}</strong> ถึง <strong>${formatThaiCycle(lastCycle)}</strong></div>
-            `;
-        }
-
-        function setTxMode(mode) {
-            currentTxMode = mode === "cash" ? "cash" : "card";
-            const btnCard = document.getElementById("modeBtnCard");
-            const btnCash = document.getElementById("modeBtnCash");
-            const cardGroup = document.getElementById("txCardFieldGroup");
-            const smsBox = document.getElementById("txSmsQuickBox");
-            const instSection = document.getElementById("txInstallmentSection");
-            const splitSection = document.getElementById("txSplitSection");
-            const title = document.getElementById("txModalTitle");
-            const isEdit = Boolean(document.getElementById("txEditId").value);
-
-            if (isEdit) splitSection?.classList.add("hidden");
-            else splitSection?.classList.remove("hidden");
-
-            if (currentTxMode === "card") {
-                btnCard.className = "py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer";
-                btnCash.className = "py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-                cardGroup.classList.remove("hidden");
-                smsBox?.classList.remove("hidden");
-                if (isEdit) instSection?.classList.add("hidden");
-                else instSection?.classList.remove("hidden");
-                title.textContent = isEdit ? "แก้ไขรายการบัตรเครดิต" : "ลงรายการบัตรเครดิต / ผ่อนชำระ";
-            } else {
-                btnCash.className = "py-2 rounded-xl text-xs font-bold bg-white text-emerald-700 shadow-2xs transition cursor-pointer";
-                btnCard.className = "py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-                cardGroup.classList.add("hidden");
-                smsBox?.classList.add("hidden");
-                instSection?.classList.add("hidden");
-                const instCheck = document.getElementById("txIsInstallment");
-                if (instCheck) instCheck.checked = false;
-                toggleInstallmentOptions();
-                title.textContent = isEdit ? "แก้ไขรายการเงินสด" : "ลงรายการเงินสด";
-            }
-            updateAutoCyclePreview();
-            updateInstallmentPreview();
-        }
-
-        function updateAutoCyclePreview() {
-            const dateVal = document.getElementById("txDateInput")?.value || getTodayIso();
-            const cardVal = document.getElementById("txCardSelect")?.value || MASTER_CARDS[0].id;
-            const cycle = calculateBillingCycle(dateVal, currentTxMode, cardVal);
-            const badge = document.getElementById("txCyclePreviewBadge");
-            if (badge) {
-                badge.textContent = currentTxMode === "cash"
-                    ? `เงินสด ${formatThaiCycle(cycle)}`
-                    : `รอบบิล ${formatThaiCycle(cycle)}`;
-            }
-            updateInstallmentPreview();
-        }
-
-        function openAddTransactionModal(mode = "card", preselectedCardId = null) {
-            populateTxSelects();
-            document.getElementById("txEditId").value = "";
-            document.getElementById("txAmountInput").value = "";
-            document.getElementById("txNoteInput").value = "";
-            document.getElementById("txDateInput").value = getTodayIso();
-            document.getElementById("txQuickSmsInput").value = "";
-            document.getElementById("slipOcrStatusBox").classList.add("hidden");
-            document.getElementById("slipResultPreview").classList.add("hidden");
-
-            const instCheck = document.getElementById("txIsInstallment");
-            if (instCheck) instCheck.checked = false;
-            document.getElementById("txInstallmentTotal").value = "10";
-            document.getElementById("txInstallmentStart").value = "1";
-            const totalRadio = document.querySelector('input[name="installmentAmountMode"][value="total"]');
-            if (totalRadio) totalRadio.checked = true;
-            toggleInstallmentOptions();
-
-            const splitCheck = document.getElementById("txIsSplit");
-            if (splitCheck) splitCheck.checked = false;
-            splitMode = "equal";
-            selectedSplitPeople = [];
-            splitCustomAmounts = {};
-            toggleSplitPeople();
-
-            if (preselectedCardId) {
-                const norm = normalizeCardId(preselectedCardId);
-                if (norm) document.getElementById("txCardSelect").value = norm;
-            }
-            setTxMode(mode);
-            openModal("transactionModal");
-        }
-
-        function editTransaction(txId) {
-            const tx = state.transactions.find(t => t.id === txId);
-            if (!tx) return;
-
-            populateTxSelects();
-            document.getElementById("txEditId").value = tx.id;
-            document.getElementById("txAmountInput").value = tx.amount;
-            document.getElementById("txNoteInput").value = tx.note || "";
-            document.getElementById("txDateInput").value = tx.date || getTodayIso();
-            document.getElementById("txQuickSmsInput").value = "";
-            document.getElementById("slipOcrStatusBox").classList.add("hidden");
-            document.getElementById("slipResultPreview").classList.add("hidden");
-
-            const instCheck = document.getElementById("txIsInstallment");
-            if (instCheck) instCheck.checked = false;
-            toggleInstallmentOptions();
-
-            const splitCheck = document.getElementById("txIsSplit");
-            if (splitCheck) splitCheck.checked = false;
-            toggleSplitPeople();
-
-            const personSelect = document.getElementById("txPersonSelect");
-            if (tx.person && !Array.from(personSelect.options).some(o => o.value === tx.person)) {
-                const opt = document.createElement("option");
-                opt.value = tx.person;
-                opt.textContent = tx.person;
-                personSelect.appendChild(opt);
-            }
-            personSelect.value = tx.person;
-
-            if (tx.type === "card" && tx.cardId) {
-                document.getElementById("txCardSelect").value = normalizeCardId(tx.cardId) || MASTER_CARDS[0].id;
-            }
-
-            setTxMode(tx.type);
-            openModal("transactionModal");
-        }
-
-        async function saveTransaction(event) {
-            event.preventDefault();
-            const editId = document.getElementById("txEditId").value;
-            const date = document.getElementById("txDateInput").value || getTodayIso();
-            const person = document.getElementById("txPersonSelect").value || DEFAULT_PEOPLE[0];
-            const amount = parseFloat(document.getElementById("txAmountInput").value);
-            const note = document.getElementById("txNoteInput").value.trim();
-            const cardId = currentTxMode === "card" ? document.getElementById("txCardSelect").value : null;
-
-            if (!Number.isFinite(amount) || amount <= 0) {
-                showToast("กรุณากรอกจำนวนเงินให้ถูกต้อง", "error");
-                return;
-            }
-
-            const firstCycle = calculateBillingCycle(date, currentTxMode, cardId);
-            const isInstallment = !editId && currentTxMode === "card" && Boolean(document.getElementById("txIsInstallment")?.checked);
-            const isSplit = !editId && Boolean(document.getElementById("txIsSplit")?.checked);
-
-            let allocations = [{ person, amount: Math.round(amount * 100) / 100 }];
-            let splitGroupId = null;
-            let splitCount = 1;
-
-            if (isSplit) {
-                if (selectedSplitPeople.length < 2) {
-                    showToast("กรุณาเลือกผู้รับผิดชอบอย่างน้อย 2 คน", "error");
-                    return;
-                }
-                allocations = getSplitAllocations(amount);
-                if (!allocations || allocations.some(a => a.amount <= 0)) {
-                    showToast("กรุณากรอกยอดแบ่งจ่ายของทุกคนให้มากกว่า 0 บาท", "error");
-                    return;
-                }
-                const allocSum = Math.round(allocations.reduce((s, a) => s + a.amount, 0) * 100) / 100;
-                if (splitMode === "custom" && Math.abs(allocSum - Math.round(amount * 100) / 100) > 0.01) {
-                    showToast(`ยอดแบ่งจ่ายรวม (${formatBaht(allocSum)}) ไม่ตรงกับยอดรวม (${formatBaht(amount)})`, "error");
-                    return;
-                }
-                splitGroupId = `split_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                splitCount = allocations.length;
-            }
-
-            if (isInstallment) {
-                const totalTerms = Math.max(2, Math.min(60, parseInt(document.getElementById("txInstallmentTotal")?.value || "10", 10) || 10));
-                const startTerm = Math.max(1, Math.min(totalTerms, parseInt(document.getElementById("txInstallmentStart")?.value || "1", 10) || 1));
-                const mode = getSelectedInstallmentAmountMode();
-                const countToCreate = totalTerms - startTerm + 1;
-
-                let createdTotalRecords = 0;
-                for (let pIdx = 0; pIdx < allocations.length; pIdx++) {
-                    const alloc = allocations[pIdx];
-                    const groupId = `inst_${Date.now()}_${pIdx}_${Math.random().toString(36).slice(2, 6)}`;
-                    const baseMonthly = mode === "monthly"
-                        ? Math.round(alloc.amount * 100) / 100
-                        : Math.floor((alloc.amount / totalTerms) * 100) / 100;
-                    const exactTotal = Math.round(alloc.amount * 100) / 100;
-
-                    let runningSum = 0;
-                    for (let i = 0; i < countToCreate; i++) {
-                        const currentTerm = startTerm + i;
-                        let termAmount = baseMonthly;
-                        if (mode === "total" && startTerm === 1 && i === countToCreate - 1) {
-                            termAmount = Math.round((exactTotal - runningSum) * 100) / 100;
-                        }
-                        runningSum = Math.round((runningSum + termAmount) * 100) / 100;
-
-                        const rec = {
-                            id: `tx_${Date.now()}_${pIdx}_${i}_${Math.random().toString(36).slice(2, 6)}`,
-                            type: "card",
-                            cardId,
-                            person: alloc.person,
-                            date: i === 0 ? date : addMonthsToIsoDate(date, i),
-                            cycle: addMonthsToCycle(firstCycle, i),
-                            amount: termAmount,
-                            note,
-                            installmentGroupId: groupId,
-                            installmentCurrent: currentTerm,
-                            installmentTotal: totalTerms,
-                            createdAt: Date.now() + pIdx * 100 + i
-                        };
-                        if (splitGroupId) {
-                            rec.splitGroupId = splitGroupId;
-                            rec.splitCount = splitCount;
-                        }
-                        state.transactions.push(rec);
-                        createdTotalRecords++;
-                    }
-                }
-
-                selectedCycle = firstCycle;
-                closeModal("transactionModal");
-                renderAll();
-                await persistState();
-                showToast(
-                    isSplit
-                        ? `สร้างรายการผ่อนแบ่งจ่าย ${splitCount} คน รวม ${createdTotalRecords} รายการแล้ว!`
-                        : `สร้างรายการผ่อน ${countToCreate} งวด (งวด ${startTerm}/${totalTerms}–${totalTerms}/${totalTerms}) แล้ว!`,
-                    "success"
-                );
-                return;
-            }
-
-            if (editId) {
-                const idx = state.transactions.findIndex(t => t.id === editId);
-                if (idx !== -1) {
-                    const existing = state.transactions[idx];
-                    state.transactions[idx] = {
-                        ...existing,
-                        type: currentTxMode,
-                        cardId,
-                        person,
-                        date,
-                        cycle: firstCycle,
-                        amount: Math.round(amount * 100) / 100,
-                        note
-                    };
-                }
-                showToast("อัปเดตรายการเรียบร้อยแล้ว", "success");
-            } else {
-                allocations.forEach((alloc, idx) => {
-                    const rec = {
-                        id: `tx_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
-                        type: currentTxMode,
-                        cardId,
-                        person: alloc.person,
-                        date,
-                        cycle: firstCycle,
-                        amount: alloc.amount,
-                        note,
-                        createdAt: Date.now() + idx
-                    };
-                    if (splitGroupId) {
-                        rec.splitGroupId = splitGroupId;
-                        rec.splitCount = splitCount;
-                    }
-                    state.transactions.push(rec);
-                });
-                selectedCycle = firstCycle;
-                showToast(
-                    isSplit
-                        ? `แบ่งจ่าย ${splitCount} คน ลงรอบบิล ${formatThaiCycle(firstCycle)} เรียบร้อย!`
-                        : `บันทึกลงรอบบิล ${formatThaiCycle(firstCycle)} แล้ว`,
-                    "success"
-                );
-            }
-
-            closeModal("transactionModal");
-            renderAll();
-            await persistState();
-        }
-
-        function confirmDeleteTransaction(txId) {
-            const tx = state.transactions.find(t => t.id === txId);
-            if (!tx) return;
-
-            const isInstSeries = Boolean(tx.installmentGroupId && tx.installmentTotal > 1);
-            const remainingCount = isInstSeries
-                ? state.transactions.filter(t => t.installmentGroupId === tx.installmentGroupId && (t.installmentCurrent || 0) >= (tx.installmentCurrent || 0)).length
-                : 1;
-
-            document.getElementById("confirmTitle").textContent = isInstSeries
-                ? `ลบรายการผ่อน (งวด ${tx.installmentCurrent}/${tx.installmentTotal})`
-                : "ยืนยันการลบรายการ";
-            document.getElementById("confirmMessage").textContent = isInstSeries
-                ? `รายการผ่อนของ ${tx.person} งวดละ ${formatBaht(tx.amount)} — เลือกว่าจะลบเฉพาะงวดนี้ หรือลบทุกงวดที่เหลือ (${remainingCount} งวด)`
-                : `ต้องการลบรายการของ ${tx.person} จำนวน ${formatBaht(tx.amount)} ใช่หรือไม่?`;
-
-            const primaryBtn = document.getElementById("confirmActionBtn");
-            const secondaryBtn = document.getElementById("confirmSecondaryBtn");
-
-            primaryBtn.textContent = isInstSeries ? "ลบเฉพาะงวดนี้" : "ยืนยันลบ";
-            primaryBtn.onclick = async () => {
-                state.transactions = state.transactions.filter(t => t.id !== txId);
-                closeModal("confirmModal");
-                renderAll();
-                await persistState();
-                showToast("ลบรายการเรียบร้อยแล้ว", "info");
-            };
-
-            if (isInstSeries && remainingCount > 1) {
-                secondaryBtn.classList.remove("hidden");
-                secondaryBtn.textContent = `ลบงวดนี้และงวดที่เหลือทั้งหมด (${remainingCount} งวด)`;
-                secondaryBtn.onclick = async () => {
-                    state.transactions = state.transactions.filter(t =>
-                        !(t.installmentGroupId === tx.installmentGroupId && (t.installmentCurrent || 0) >= (tx.installmentCurrent || 0))
-                    );
-                    closeModal("confirmModal");
-                    renderAll();
-                    await persistState();
-                    showToast(`ลบรายการผ่อนที่เหลือทั้งหมด ${remainingCount} งวดแล้ว`, "info");
-                };
-            } else {
-                secondaryBtn.classList.add("hidden");
-                secondaryBtn.onclick = null;
-            }
-
-            openModal("confirmModal");
         }
 
         // =========================================================================
-        // 8. BANK SMS / NOTIFICATION PARSER & MESSAGE IMAGE OCR IMPORT
+        // 7. BANK SMS PARSER & IMPORT MODAL (SUPPORTS THAI & ENGLISH SMS + CLIPBOARD)
         // =========================================================================
         let parsedSmsItems = [];
+
+        function parseDateFromAnyText(text) {
+            const s = String(text || "");
+            const now = new Date();
+            const currentYear = now.getFullYear();
+
+            // รูปแบบ YYYY-MM-DD หรือ YYYY/MM/DD
+            let m = s.match(/\b(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})\b/);
+            if (m) {
+                return `${m[1]}-${String(Number(m[2])).padStart(2, "0")}-${String(Number(m[3])).padStart(2, "0")}`;
+            }
+
+            // รูปแบบ DD/MM/YYYY หรือ DD-MM-YYYY (รองรับทั้ง ค.ศ. และ พ.ศ.)
+            m = s.match(/\b(\d{1,2})[-\/](\d{1,2})[-\/](\d{2,4})\b/);
+            if (m) {
+                const day = Number(m[1]);
+                const month = Number(m[2]);
+                let year = Number(m[3]);
+                if (year < 100) year += 2000;
+                if (year > 2400) year -= 543;
+                if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                }
+            }
+
+            // รูปแบบ DD/MM,HH:MM เช่น "at 10/12,18:00"
+            m = s.match(/(?:^|\s|at\s+)(\d{1,2})\/(\d{1,2})(?:[\s,T]+\d{1,2}:\d{2})?/i);
+            if (m) {
+                const day = Number(m[1]);
+                const month = Number(m[2]);
+                if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                    return `${currentYear}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                }
+            }
+
+            // รูปแบบวันที่ภาษาไทย เช่น 4 ธ.ค. 69 หรือ 10 ธันวาคม 2569
+            const thaiMonthMap = {
+                "ม.ค.": 1, "มกราคม": 1, "ก.พ.": 2, "กุมภาพันธ์": 2, "มี.ค.": 3, "มีนาคม": 3,
+                "เม.ย.": 4, "เมษายน": 4, "พ.ค.": 5, "พฤษภาคม": 5, "มิ.ย.": 6, "มิถุนายน": 6,
+                "ก.ค.": 7, "กรกฎาคม": 7, "ส.ค.": 8, "สิงหาคม": 8, "ก.ย.": 9, "กันยายน": 9,
+                "ต.ค.": 10, "ตุลาคม": 10, "พ.ย.": 11, "พฤศจิกายน": 11, "ธ.ค.": 12, "ธันวาคม": 12
+            };
+            for (const [mStr, mNum] of Object.entries(thaiMonthMap)) {
+                const re = new RegExp(`(\\d{1,2})\\s*${mStr.replace(".", "\\.")}\\s*(\\d{2,4})?`);
+                const tm = s.match(re);
+                if (tm) {
+                    const day = Number(tm[1]);
+                    let year = tm[2] ? Number(tm[2]) : currentYear;
+                    if (year < 100) year += 2500;
+                    if (year > 2400) year -= 543;
+                    return `${year}-${String(mNum).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                }
+            }
+
+            return null;
+        }
+
+        function parseSingleBankSms(smsText, fallbackPerson, fallbackDate) {
+            const clean = String(smsText || "").replace(/\s+/g, " ").trim();
+            if (!clean) return null;
+
+            // 1. ค้นหายอดเงิน (รองรับ "spends 342 THB", "THB 1,588.00", "342.00 บาท", "amount 500")
+            let amount = null;
+            const amtPatterns = [
+                /(?:spends?|spent|amount|total|ยอด|จำนวน)\s*[:：]?\s*(?:thb|฿)?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i,
+                /(?:thb|฿)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i,
+                /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:thb|baht|บาท|฿)/i
+            ];
+            for (const re of amtPatterns) {
+                const m = clean.match(re);
+                if (m && m[1]) {
+                    const val = parseFloat(m[1].replace(/,/g, ""));
+                    if (Number.isFinite(val) && val > 0) {
+                        amount = Math.round(val * 100) / 100;
+                        break;
+                    }
+                }
+            }
+            if (!amount) return null;
+
+            // 2. ค้นหาบัตรเครดิต (รองรับ "credit card 2362", "X-4889", "ลงท้าย 3312", หรือชื่อบัตร)
+            let matchedCard = null;
+            const cardNumMatch = clean.match(/(?:credit\s*card|card|บัตร(?:เครดิต)?|x-|xx-|ลงท้าย|หมายเลข)\s*[xX*\-]*\s*(\d{4})\b/i);
+            if (cardNumMatch) {
+                matchedCard = MASTER_CARDS.find(c => c.last4 === cardNumMatch[1]) || null;
+            }
+            if (!matchedCard) {
+                matchedCard = matchCardFromOcrText(clean);
+            }
+
+            // 3. ค้นหาวันที่
+            const date = parseDateFromAnyText(clean) || fallbackDate || getTodayIso();
+
+            // 4. ค้นหาชื่อร้านค้า (รองรับ "at 10/12,18:00 at LINEPAY*PF_LINE MAN WO BANGKOK THA. For enquiry...")
+            let note = "";
+            let bodyWithoutFooter = clean
+                .replace(/\.\s*For\s+enquir(?:y|ies)[\s\S]*$/i, "")
+                .replace(/\s*หากไม่ได้ทำรายการ[\s\S]*$/i, "")
+                .replace(/\s*สอบถามโทร[\s\S]*$/i, "")
+                .replace(/\s*โทร\.?\s*0\d[\d\-]+[\s\S]*$/i, "")
+                .trim();
+
+            // จับคำหลัง "at [ร้านค้า]" ตัวสุดท้ายที่ไม่ใช่วันที่/เวลา
+            const atParts = bodyWithoutFooter.split(/\bat\b/i);
+            if (atParts.length > 1) {
+                for (let i = atParts.length - 1; i >= 1; i--) {
+                    const seg = atParts[i].trim().replace(/^[,\s\-:]+|[.\s]+$/g, "");
+                    // ข้ามส่วนที่เป็นวันที่/เวลา เช่น "10/12,18:00" หรือ "18:00"
+                    if (/^\d{1,2}\/\d{1,2}(?:[\s,]+\d{1,2}:\d{2})?$/.test(seg)) continue;
+                    if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(seg)) continue;
+                    if (seg.length >= 2) {
+                        note = seg;
+                        break;
+                    }
+                }
+            }
+
+            // รองรับรูปแบบภาษาไทย "ที่ [ร้านค้า] THB ..."
+            if (!note) {
+                const thMerchant = bodyWithoutFooter.match(/ที่\s+(.+?)(?:\s+(?:thb|฿|จำนวน|ยอด|วันที่|เวลา)\b|$)/i);
+                if (thMerchant && thMerchant[1]) {
+                    note = thMerchant[1].trim();
+                }
+            }
+
+            const cardId = matchedCard ? matchedCard.id : MASTER_CARDS[0].id;
+            const cycle = calculateBillingCycle(date, "card", cardId);
+
+            return {
+                cardId,
+                matchedCardName: matchedCard ? `${matchedCard.id} ${matchedCard.name}` : `ไม่พบเลขบัตรในระบบ (ตั้งค่าเริ่มต้น: ${cardId})`,
+                isExactCardMatch: Boolean(matchedCard),
+                rawCardHint: cardNumMatch ? cardNumMatch[1] : "",
+                person: fallbackPerson || state.people[0] || DEFAULT_PEOPLE[0],
+                date,
+                cycle,
+                amount,
+                note: note || clean.slice(0, 120),
+                isSplit: false,
+                splitPeople: [fallbackPerson || state.people[0] || "MIX", state.people[1] || "PAI"]
+            };
+        }
+
+        function parseBankSmsMessage(rawBlock, fallbackPerson, fallbackDate) {
+            const text = String(rawBlock || "").trim();
+            if (!text) return [];
+
+            // แยกกรณีมีหลาย SMS ในข้อความเดียว (แยกตามประโยคขึ้นต้น SMS ธนาคาร)
+            const splitChunks = text
+                .split(/\n+(?=(?:Your credit card|มีการใช้บัตร|ขอบคุณที่ใช้บัตร|รายการใช้บัตร|แจ้งการใช้บัตร|UOB|KBANK|KTC|TTB|BBL|AEON|ICBC|KRUNGSRI))/i)
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            const results = [];
+            for (const chunk of splitChunks) {
+                const parsed = parseSingleBankSms(chunk, fallbackPerson, fallbackDate);
+                if (parsed) results.push(parsed);
+            }
+
+            // หากแยกบรรทัดแล้วยังไม่ได้ ให้ลองแกะทั้งก้อนรวมกันเป็น 1 SMS
+            if (results.length === 0) {
+                const single = parseSingleBankSms(text, fallbackPerson, fallbackDate);
+                if (single) results.push(single);
+            }
+            return results;
+        }
+
+        function openSmsImportModal(prefillSms = "", prefillPerson = "") {
+            const personSelect = document.getElementById("smsDefaultPerson");
+            const dateInput = document.getElementById("smsDefaultDate");
+            const textarea = document.getElementById("smsRawTextarea");
+
+            if (personSelect) {
+                personSelect.innerHTML = state.people.map(p =>
+                    `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`
+                ).join("");
+                if (prefillPerson && state.people.includes(prefillPerson)) {
+                    personSelect.value = prefillPerson;
+                }
+            }
+            if (dateInput && !dateInput.value) {
+                dateInput.value = getTodayIso();
+            }
+            if (textarea && prefillSms) {
+                textarea.value = prefillSms;
+            }
+
+            openModal("smsImportModal");
+            parseSmsImportTextarea();
+        }
+
+        async function pasteSmsFromClipboard() {
+            const textarea = document.getElementById("smsRawTextarea");
+            if (!textarea) return;
+
+            try {
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    const clipText = await navigator.clipboard.readText();
+                    if (clipText && clipText.trim()) {
+                        textarea.value = clipText.trim();
+                        parseSmsImportTextarea();
+                        showToast("วางข้อความจากคลิปบอร์ดและแกะข้อมูลแล้ว ✓", "success");
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.warn("Clipboard API blocked or empty:", err);
+            }
+
+            // Fallback สำหรับ iOS Safari / Chrome ที่บล็อก readText() อัตโนมัติ
+            textarea.focus();
+            textarea.select();
+            try {
+                const ok = document.execCommand("paste");
+                if (ok && textarea.value.trim()) {
+                    parseSmsImportTextarea();
+                    showToast("วางข้อความและแกะข้อมูลแล้ว ✓", "success");
+                    return;
+                }
+            } catch (_) {}
+
+            parseSmsImportTextarea();
+            showToast("แตะค้างในช่องข้อความด้านล่างแล้วกด 'วาง (Paste)' ได้เลยครับ", "info");
+        }
+
+        function parseSmsImportTextarea() {
+            const raw = document.getElementById("smsRawTextarea")?.value || "";
+            const defaultPerson = document.getElementById("smsDefaultPerson")?.value || state.people[0] || "MIX";
+            const defaultDate = document.getElementById("smsDefaultDate")?.value || getTodayIso();
+
+            parsedSmsItems = parseBankSmsMessage(raw, defaultPerson, defaultDate);
+            renderSmsParsedPreview();
+        }
+
+        function renderSmsParsedPreview() {
+            const listEl = document.getElementById("smsParsedPreviewList");
+            const badgeEl = document.getElementById("smsParsedCountBadge");
+            const saveBtn = document.getElementById("smsSaveAllBtn");
+            if (!listEl || !badgeEl || !saveBtn) return;
+
+            badgeEl.textContent = `${parsedSmsItems.length} รายการ`;
+            saveBtn.disabled = parsedSmsItems.length === 0;
+
+            if (parsedSmsItems.length === 0) {
+                listEl.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-400">
+                        วางข้อความแจ้งเตือนบัตรเครดิตด้านบน ระบบจะแกะบัตร ยอดเงิน และชื่อร้านให้ทันที
+                    </div>
+                `;
+                return;
+            }
+
+            const cardOptionsHtml = (selectedId) => MASTER_CARDS.map(c =>
+                `<option value="${c.id}" ${c.id === selectedId ? "selected" : ""}>${c.id} — ${c.name}</option>`
+            ).join("");
+
+            const personOptionsHtml = (selectedP) => state.people.map(p =>
+                `<option value="${escapeHtml(p)}" ${p === selectedP ? "selected" : ""}>${escapeHtml(p)}</option>`
+            ).join("");
+
+            listEl.innerHTML = parsedSmsItems.map((item, idx) => `
+                <div class="p-3.5 rounded-2xl bg-violet-50/60 border border-violet-200 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="px-2 py-0.5 rounded-lg bg-violet-600 text-white text-[10px] font-extrabold">#${idx + 1}</span>
+                            ${item.isExactCardMatch
+                                ? `<span class="text-[11px] font-bold text-emerald-700">จับคู่บัตรอัตโนมัติ ✓</span>`
+                                : `<span class="text-[11px] font-bold text-amber-700">ไม่พบบัตรลงท้าย ${escapeHtml(item.rawCardHint || "-")} ใน 32 ใบ (เลือกบัตรด้านล่าง)</span>`
+                            }
+                        </div>
+                        <span class="text-[11px] font-bold text-indigo-700">รอบบิล ${formatThaiCycle(item.cycle)}</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">บัตรเครดิต</label>
+                            <select onchange="updateParsedSmsItem(${idx}, 'cardId', this.value)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800">
+                                ${cardOptionsHtml(item.cardId)}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">ผู้รับผิดชอบ</label>
+                            <select onchange="updateParsedSmsItem(${idx}, 'person', this.value)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800">
+                                ${personOptionsHtml(item.person)}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">จำนวนเงิน (บาท)</label>
+                            <input type="number" step="0.01" value="${item.amount}" onchange="updateParsedSmsItem(${idx}, 'amount', this.value)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-indigo-700">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">วันที่</label>
+                            <input type="date" value="${item.date}" onchange="updateParsedSmsItem(${idx}, 'date', this.value)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">ร้านค้า / รายละเอียด</label>
+                            <input type="text" value="${escapeHtml(item.note)}" onchange="updateParsedSmsItem(${idx}, 'note', this.value)" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800">
+                        </div>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function updateParsedSmsItem(idx, field, value) {
+            const item = parsedSmsItems[idx];
+            if (!item) return;
+            if (field === "amount") {
+                item.amount = Math.max(0, Math.round((parseFloat(value) || 0) * 100) / 100);
+            } else {
+                item[field] = value;
+            }
+            item.cycle = calculateBillingCycle(item.date, "card", item.cardId);
+            renderSmsParsedPreview();
+        }
+
+        async function saveAllParsedSms() {
+            const validItems = parsedSmsItems.filter(it => it.amount > 0);
+            if (validItems.length === 0) return;
+
+            for (const item of validItems) {
+                state.transactions.push({
+                    id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    type: "card",
+                    cardId: item.cardId,
+                    person: item.person,
+                    date: item.date,
+                    cycle: calculateBillingCycle(item.date, "card", item.cardId),
+                    amount: item.amount,
+                    note: item.note,
+                    createdAt: Date.now()
+                });
+            }
+
+            selectedCycle = validItems[0].cycle;
+            document.getElementById("smsRawTextarea").value = "";
+            parsedSmsItems = [];
+            closeModal("smsImportModal");
+            renderAll();
+            await persistState();
+            showToast(`บันทึกรายการจาก SMS เรียบร้อย ${validItems.length} รายการ ✓`, "success");
+        }
+
+        function onQuickSmsInputPaste() {
+            clearTimeout(window.__quickSmsTimer);
+            window.__quickSmsTimer = setTimeout(applyQuickSmsInTxModal, 60);
+        }
+
+        function applyQuickSmsInTxModal() {
+            const raw = document.getElementById("txQuickSmsInput")?.value || "";
+            if (!raw.trim()) return;
+            const defaultPerson = document.getElementById("txPersonSelect")?.value || state.people[0] || "MIX";
+            const defaultDate = document.getElementById("txDateInput")?.value || getTodayIso();
+            const parsed = parseSingleBankSms(raw, defaultPerson, defaultDate);
+            if (!parsed) return;
+
+            setTxMode("card");
+            if (parsed.cardId) document.getElementById("txCardSelect").value = parsed.cardId;
+            if (parsed.date) document.getElementById("txDateInput").value = parsed.date;
+            if (parsed.amount) document.getElementById("txAmountInput").value = parsed.amount;
+            if (parsed.note) document.getElementById("txNoteInput").value = parsed.note;
+
+            updateAutoCyclePreview();
+            updateInstallmentPreview();
+            updateSplitPreview();
+            showToast("ดึงข้อมูลจาก SMS กรอกลงฟอร์มแล้ว ✓", "success");
+        }
 
         function triggerSmsImagePicker() {
             const input = document.getElementById("smsImageFileInput");
@@ -3134,447 +2843,516 @@
         }
 
         async function handleSmsImageUpload(event) {
-            const file = event.target.files?.[0];
+            const file = event?.target?.files?.[0];
             if (!file) return;
-
-            if (typeof window.Tesseract === "undefined") {
-                showToast("ยังโหลดไลบรารี Tesseract.js ไม่เสร็จ กรุณาลองใหม่อีกครั้ง", "error");
-                return;
-            }
 
             const statusBox = document.getElementById("smsOcrStatusBox");
             const statusText = document.getElementById("smsOcrStatusText");
             const percentText = document.getElementById("smsOcrPercent");
             const progressBar = document.getElementById("smsOcrProgressBar");
-            const uploadBtn = document.getElementById("smsImageUploadBtn");
             const thumbWrap = document.getElementById("smsOcrThumbWrap");
+            const btn = document.getElementById("smsImageUploadBtn");
 
             statusBox.classList.remove("hidden");
             thumbWrap.classList.add("hidden");
-            uploadBtn.disabled = true;
-            uploadBtn.textContent = "กำลังอ่านภาพ...";
-            statusText.textContent = "กำลังปรับความคมชัดภาพ Message...";
-            percentText.textContent = "15%";
-            progressBar.style.width = "15%";
+            if (btn) btn.disabled = true;
 
             try {
                 const { canvas, dataUrl } = await preprocessSlipForTesseract(file);
                 document.getElementById("smsOcrThumbImg").src = dataUrl;
 
-                const result = await window.Tesseract.recognize(canvas, "tha+eng", {
+                const worker = await Tesseract.createWorker("tha+eng", 1, {
                     logger: (m) => {
-                        if (m.status === "recognizing text") {
-                            const pct = Math.max(20, Math.min(98, Math.round((m.progress || 0) * 100)));
-                            statusText.textContent = "กำลังอ่านข้อความจากภาพแจ้งเตือน (ไทย + อังกฤษ)...";
+                        if (m && m.status) {
+                            const pct = Math.min(99, Math.max(10, Math.round((m.progress || 0) * 100)));
+                            statusText.textContent = m.status === "recognizing text" ? "กำลังอ่านข้อความจากภาพ..." : m.status;
                             percentText.textContent = `${pct}%`;
                             progressBar.style.width = `${pct}%`;
                         }
                     }
                 });
 
-                const rawLines = String(result?.data?.text || "").replace(/\r/g, "\n").split("\n");
-                const cleanedLines = rawLines
-                    .map(cleanThaiOcrLine)
-                    .filter(l => l.length >= 2 && !/^(?:detail|previous|next|<|>|5g|4g|lte|\d{1,2}:\d{2})$/i.test(l));
+                const ret = await worker.recognize(canvas);
+                await worker.terminate();
 
-                // รวมข้อความทั้งหน้าจอแจ้งเตือนเป็น 1 รายการ (คั่นด้วยช่องว่าง) เพื่อไม่ให้แตกเป็นหลายรายการมั่ว
-                const combinedMessage = cleanedLines.join(" ").replace(/\s+/g, " ").trim();
-                const textarea = document.getElementById("smsRawTextarea");
-                textarea.value = textarea.value.trim()
-                    ? `${textarea.value.trim()}\n${combinedMessage}`
-                    : combinedMessage;
-
-                thumbWrap.classList.remove("hidden");
+                statusText.textContent = "อ่านภาพแจ้งเตือนเรียบร้อยแล้ว ✓";
                 percentText.textContent = "100%";
                 progressBar.style.width = "100%";
-                statusText.textContent = "อ่านภาพ Message สำเร็จ!";
+                thumbWrap.classList.remove("hidden");
+
+                const cleaned = (ret?.data?.text || "")
+                    .split("\n")
+                    .map(cleanThaiOcrLine)
+                    .filter(Boolean)
+                    .join(" ");
+
+                document.getElementById("smsRawTextarea").value = cleaned;
                 parseSmsImportTextarea();
-                showToast("อ่านภาพแจ้งเตือนสำเร็จ!", "success");
             } catch (err) {
-                console.error("SMS Image OCR Error:", err);
-                statusText.textContent = "ไม่สามารถอ่านภาพได้ กรุณาลองใหม่";
-                showToast("อ่านภาพไม่สำเร็จ: " + (err.message || "Error"), "error");
+                statusText.textContent = "อ่านภาพไม่สำเร็จ: " + (err.message || err);
+                showToast("อ่านภาพไม่สำเร็จ กรุณาลองใหม่", "error");
             } finally {
-                uploadBtn.disabled = false;
-                uploadBtn.textContent = "อัปโหลดภาพ Message";
+                if (btn) btn.disabled = false;
             }
         }
 
-        function parseBankSmsMessage(rawMessage, fallbackDateIso) {
-            const text = String(rawMessage || "").replace(/\s+/g, " ").trim();
-            if (!text) return null;
+        // =========================================================================
+        // 8. TRANSACTION MODAL (ADD / EDIT / INSTALLMENT / SPLIT)
+        // =========================================================================
+        function openAddTransactionModal(mode = "card", preselectedCardId = null) {
+            document.getElementById("txEditId").value = "";
+            document.getElementById("txModalTitle").textContent = mode === "cash" ? "ลงรายการเงินสด" : "ลงรายการบัตรเครดิต / ผ่อน";
+            document.getElementById("txQuickSmsInput").value = "";
+            document.getElementById("slipOcrStatusBox").classList.add("hidden");
 
-            // ตัดข้อความท้ายที่ไม่เกี่ยวข้อง เช่น วงเงินคงเหลือ / Available credit / หากไม่ได้ทำรายการ / For enquiry
-            const cleanBody = text
-                .replace(/(?:หากไม่ได้ทำรายการ|หากไม่ได้ใช้|หากท่านไม่ได้ทำรายการ|หากไม่ถูกต้อง|ติดต่อ|สอบถาม|โทร\.?|call|for\s+enquir(?:y|ies)[\s\S]*|if unauthorized|please call|วงเงินคงเหลือ[\s\S]*|available\s*credit[\s\S]*)/gi, "")
-                .trim();
+            const cardSelect = document.getElementById("txCardSelect");
+            cardSelect.innerHTML = MASTER_CARDS.map(c => {
+                const alias = state.cardAliases[c.id] ? ` (${state.cardAliases[c.id]})` : "";
+                return `<option value="${c.id}">${c.id} — ${c.name}${alias}</option>`;
+            }).join("");
+            if (preselectedCardId) cardSelect.value = preselectedCardId;
 
-            const matchedCard = matchCardFromOcrText(cleanBody);
+            const personSelect = document.getElementById("txPersonSelect");
+            personSelect.innerHTML = state.people.map(p =>
+                `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`
+            ).join("");
 
-            let amount = null;
-            const amtPatterns = [
-                /(?:amount\s*is|THB|฿|จำนวน(?:เงิน)?|ยอด(?:ใช้จ่าย|ชำระ|เงิน)?)\s*[:：]?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))/i,
-                /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))\s*(?:thai\s*baht|THB|บาท|บ\.|฿)/i,
-                /([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/
-            ];
-            for (const pat of amtPatterns) {
-                const m = cleanBody.match(pat);
-                if (m && m[1]) {
-                    const val = parseFloat(m[1].replace(/,/g, ""));
-                    if (Number.isFinite(val) && val > 0) {
-                        amount = Math.round(val * 100) / 100;
-                        break;
-                    }
-                }
-            }
+            document.getElementById("txDateInput").value = getTodayIso();
+            document.getElementById("txAmountInput").value = "";
+            document.getElementById("txNoteInput").value = "";
 
-            let dateIso = fallbackDateIso || getTodayIso();
-            const engMonths = {
-                jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
-                jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12
-            };
-            const engDate = cleanBody.match(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{2,4})/i);
-            const slashDate = cleanBody.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
+            document.getElementById("txIsInstallment").checked = false;
+            document.getElementById("txInstallmentFields").classList.add("hidden");
+            document.getElementById("txInstallmentTotal").value = "10";
+            document.getElementById("txInstallmentStart").value = "1";
 
-            if (engDate) {
-                const d = parseInt(engDate[1], 10);
-                const m = engMonths[engDate[2].toLowerCase().slice(0, 3)];
-                let y = parseInt(engDate[3], 10);
-                if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
-                else if (y > 2400) y -= 543;
-                if (m && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
-                    dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                }
-            } else if (slashDate) {
-                const d = parseInt(slashDate[1], 10);
-                const m = parseInt(slashDate[2], 10);
-                let y = slashDate[3] ? parseInt(slashDate[3], 10) : new Date().getFullYear();
-                if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
-                else if (y > 2400) y -= 543;
-                if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 2020 && y <= 2035) {
-                    dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                }
-            } else {
-                const thaiMonths = {
-                    "ม.ค.": 1, "ก.พ.": 2, "มี.ค.": 3, "เม.ย.": 4, "พ.ค.": 5, "มิ.ย.": 6,
-                    "ก.ค.": 7, "ส.ค.": 8, "ก.ย.": 9, "ต.ค.": 10, "พ.ย.": 11, "ธ.ค.": 12
-                };
-                const thaiDate = cleanBody.match(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(\d{2,4})/);
-                if (thaiDate) {
-                    const d = parseInt(thaiDate[1], 10);
-                    const m = thaiMonths[thaiDate[2]];
-                    let y = parseInt(thaiDate[3], 10);
-                    if (y < 100) y = y >= 50 ? (2500 + y - 543) : (2000 + y);
-                    else if (y > 2400) y -= 543;
-                    if (m && d >= 1 && d <= 31) {
-                        dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                    }
-                }
-            }
+            document.getElementById("txIsSplit").checked = false;
+            document.getElementById("txSplitFields").classList.add("hidden");
+            document.getElementById("txSinglePersonGroup").classList.remove("hidden");
+            selectedSplitPeople = [];
+            splitCustomAmounts = {};
 
-            let merchant = "";
-            // ตัด "at 10/12,18:00" หรือ "on 10/12" ออกชั่วคราวก่อนดึงชื่อร้านค้าหลังคำว่า at / ที่
-            const bodyForMerchant = cleanBody.replace(/\b(?:at|on)\s+\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?(?:[\s,]+\d{1,2}:\d{2}(?::\d{2})?)?/gi, " ");
-            const atMatch = bodyForMerchant.match(/(?:ที่\s+|@\s*|\bat\s+)(.+?)(?=\s+(?:amount\s*is|THB|฿|จำนวน|ยอด|วันที่|เวลา|เมื่อ|on\s+\d{1,2}\/\d{1,2}|\d{1,3}(?:,\d{3})*\.\d{2})|$)/i);
-            if (atMatch && atMatch[1]) {
-                merchant = atMatch[1].replace(/[.\s]+$/, "").trim();
-            } else {
-                merchant = bodyForMerchant
-                    .replace(/มีการใช้บัตร[^\s]*/gi, "")
-                    .replace(/ขอบคุณที่ใช้บัตร[^\s]*/gi, "")
-                    .replace(/your\s+credit\s+card\s+\d{4}\s+spends?/gi, "")
-                    .replace(/(?:SPENDING|DETAIL|CENTRAL THE 1 REDZ CREDIT CARD)/gi, "")
-                    .replace(/(?:[xX*]{1,4}[\-\s]?\d{4})/g, "")
-                    .replace(/(?:amount\s*is|THB|฿)?\s*[0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?\s*(?:thai\s*baht|THB|บาท|บ\.|฿)/gi, "")
-                    .replace(/\s+/g, " ")
-                    .replace(/[.\s]+$/, "")
-                    .trim();
-            }
-
-            if (!amount && !matchedCard) return null;
-
-            return {
-                cardId: matchedCard ? matchedCard.id : MASTER_CARDS[0].id,
-                cardMatched: Boolean(matchedCard),
-                amount: amount || 0,
-                date: dateIso,
-                note: merchant || cleanBody
-            };
+            setTxMode(mode);
+            openModal("transactionModal");
         }
 
-        function applyQuickSmsInTxModal() {
-            const raw = document.getElementById("txQuickSmsInput")?.value || "";
-            const dateFallback = document.getElementById("txDateInput")?.value || getTodayIso();
-            const parsed = parseBankSmsMessage(raw, dateFallback);
-            if (!parsed) {
-                showToast("ไม่พบข้อมูลบัตรหรือยอดเงินในข้อความนี้", "error");
-                return;
-            }
-            if (parsed.cardMatched) {
-                document.getElementById("txCardSelect").value = parsed.cardId;
-            }
-            if (parsed.amount > 0) {
-                document.getElementById("txAmountInput").value = parsed.amount.toFixed(2);
-            }
-            if (parsed.date) {
-                document.getElementById("txDateInput").value = parsed.date;
-            }
-            if (parsed.note) {
-                document.getElementById("txNoteInput").value = parsed.note;
+        function setTxMode(mode) {
+            currentTxMode = mode === "cash" ? "cash" : "card";
+            const btnCard = document.getElementById("modeBtnCard");
+            const btnCash = document.getElementById("modeBtnCash");
+            const cardGroup = document.getElementById("txCardFieldGroup");
+            const instSection = document.getElementById("txInstallmentSection");
+            const smsBox = document.getElementById("txSmsQuickBox");
+
+            if (currentTxMode === "card") {
+                btnCard.className = "py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer";
+                btnCash.className = "py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+                cardGroup.classList.remove("hidden");
+                instSection.classList.remove("hidden");
+                smsBox.classList.remove("hidden");
+            } else {
+                btnCash.className = "py-2 rounded-xl text-xs font-bold bg-white text-emerald-700 shadow-2xs transition cursor-pointer";
+                btnCard.className = "py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+                cardGroup.classList.add("hidden");
+                instSection.classList.add("hidden");
+                smsBox.classList.add("hidden");
             }
             updateAutoCyclePreview();
-            showToast(`ดึงข้อมูลสำเร็จ: ${parsed.cardMatched ? parsed.cardId : "กรุณาเลือกบัตร"} • ${formatBaht(parsed.amount)}`, "success");
         }
 
-        function onQuickSmsInputPaste() {
-            const raw = document.getElementById("txQuickSmsInput")?.value || "";
-            if (raw.length > 20 && /(?:THB|บาท|บ\.|\.\d{2})/i.test(raw)) {
-                applyQuickSmsInTxModal();
-            }
+        function updateAutoCyclePreview() {
+            const dateVal = document.getElementById("txDateInput")?.value || getTodayIso();
+            const cardId = document.getElementById("txCardSelect")?.value || MASTER_CARDS[0].id;
+            const cycle = calculateBillingCycle(dateVal, currentTxMode, cardId);
+            const badge = document.getElementById("txCyclePreviewBadge");
+            if (badge) badge.textContent = formatThaiCycle(cycle);
         }
 
-        function openSmsImportModal(prefillText = "", prefillPerson = null) {
-            const personSelect = document.getElementById("smsDefaultPerson");
-            const people = sanitizePeopleList(state.people);
-            personSelect.innerHTML = people.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
-            if (prefillPerson && people.includes(prefillPerson)) {
-                personSelect.value = prefillPerson;
-            }
-            document.getElementById("smsDefaultDate").value = getTodayIso();
-            document.getElementById("smsRawTextarea").value = prefillText || "";
-            document.getElementById("smsOcrStatusBox")?.classList.add("hidden");
-            document.getElementById("smsOcrThumbWrap")?.classList.add("hidden");
-            openModal("smsImportModal");
-            parseSmsImportTextarea();
+        function toggleInstallmentOptions() {
+            const checked = document.getElementById("txIsInstallment")?.checked;
+            const fields = document.getElementById("txInstallmentFields");
+            if (fields) fields.classList.toggle("hidden", !checked);
+            updateInstallmentPreview();
         }
 
-        async function pasteSmsFromClipboard() {
-            try {
-                const clip = await navigator.clipboard.readText();
-                if (clip) {
-                    document.getElementById("smsRawTextarea").value = clip;
-                    parseSmsImportTextarea();
-                    showToast("วางข้อความจากคลิปบอร์ดแล้ว", "info");
-                }
-            } catch (_) {
-                showToast("กรุณากดวาง (Paste) ลงในช่องข้อความโดยตรง", "info");
-            }
+        function setInstallmentPreset(terms) {
+            document.getElementById("txInstallmentTotal").value = terms;
+            updateInstallmentPreview();
         }
 
-        function parseSmsImportTextarea() {
-            const raw = document.getElementById("smsRawTextarea")?.value || "";
-            const defaultPerson = document.getElementById("smsDefaultPerson")?.value || DEFAULT_PEOPLE[0];
-            const defaultDate = document.getElementById("smsDefaultDate")?.value || getTodayIso();
+        function updateInstallmentPreview() {
+            const preview = document.getElementById("txInstallmentPreview");
+            if (!preview || !document.getElementById("txIsInstallment")?.checked) return;
 
-            const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
-            parsedSmsItems = [];
+            const amt = parseFloat(document.getElementById("txAmountInput")?.value) || 0;
+            const totalTerms = Math.max(2, parseInt(document.getElementById("txInstallmentTotal")?.value, 10) || 10);
+            const startTerm = Math.min(totalTerms, Math.max(1, parseInt(document.getElementById("txInstallmentStart")?.value, 10) || 1));
+            const mode = document.querySelector('input[name="installmentAmountMode"]:checked')?.value || "total";
 
-            for (const line of lines) {
-                const p = parseBankSmsMessage(line, defaultDate);
-                if (p && p.amount > 0) {
-                    parsedSmsItems.push({
-                        ...p,
-                        person: defaultPerson,
-                        isSplit: false,
-                        splitPeople: [],
-                        cycle: calculateBillingCycle(p.date, "card", p.cardId)
-                    });
-                }
-            }
-
-            renderSmsParsedPreview();
-        }
-
-        function renderSmsParsedPreview() {
-            const container = document.getElementById("smsParsedPreviewList");
-            const badge = document.getElementById("smsParsedCountBadge");
-            const saveBtn = document.getElementById("smsSaveAllBtn");
-            if (!container) return;
-
-            badge.textContent = `${parsedSmsItems.length} รายการ`;
-            saveBtn.disabled = parsedSmsItems.length === 0;
-
-            if (parsedSmsItems.length === 0) {
-                container.innerHTML = `
-                    <div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-400">
-                        วางข้อความแจ้งเตือนบัตรเครดิตด้านบน ระบบจะแกะบัตร ยอดเงิน และชื่อร้านให้ทันที
-                    </div>
-                `;
+            if (amt <= 0) {
+                preview.textContent = "กรอกจำนวนเงินเพื่อดูตารางงวดผ่อน";
                 return;
             }
 
-            const people = sanitizePeopleList(state.people);
-            container.innerHTML = parsedSmsItems.map((item, idx) => {
-                const cardOptions = MASTER_CARDS.map(c =>
-                    `<option value="${c.id}" ${c.id === item.cardId ? "selected" : ""}>${c.id} — ${c.name}</option>`
-                ).join("");
-                const personOptions = people.map(p =>
-                    `<option value="${escapeHtml(p)}" ${p === item.person ? "selected" : ""}>${escapeHtml(p)}</option>`
-                ).join("");
+            const perMonth = mode === "total" ? Math.round((amt / totalTerms) * 100) / 100 : amt;
+            const remainingTerms = totalTerms - startTerm + 1;
+            const dateVal = document.getElementById("txDateInput")?.value || getTodayIso();
+            const cardId = document.getElementById("txCardSelect")?.value || MASTER_CARDS[0].id;
+            const firstCycle = calculateBillingCycle(dateVal, "card", cardId);
+            const lastCycle = addMonthsToCycle(firstCycle, remainingTerms - 1);
 
-                const splitChipsHtml = item.isSplit ? `
-                    <div class="p-2.5 rounded-xl bg-sky-50/80 border border-sky-200 space-y-2">
-                        <div class="flex flex-wrap items-center justify-between gap-1.5">
-                            <span class="text-[11px] font-bold text-sky-900">เลือกคนหารบิล (${item.splitPeople.length} คน):</span>
-                            <button type="button" onclick="applySmsItemQuickSplit(${idx}, ['MIX','PAI'])" class="px-2 py-0.5 rounded-lg bg-white hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-300 text-[10px] font-bold cursor-pointer">
-                                MIX + PAI (50/50)
-                            </button>
-                        </div>
-                        <div class="flex flex-wrap gap-1">
-                            ${people.map(p => {
-                                const active = item.splitPeople.includes(p);
-                                const safeP = escapeHtml(p).replace(/'/g, "\\'");
-                                return `<button type="button" onclick="toggleSmsItemSplitPerson(${idx}, '${safeP}')" class="px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${active ? "bg-sky-600 text-white border-sky-600" : "bg-white text-slate-700 border-slate-200"}">${active ? "✓ " : ""}${escapeHtml(p)}</button>`;
-                            }).join("")}
-                        </div>
-                        ${item.splitPeople.length >= 2 ? `<div class="text-[11px] font-semibold text-emerald-700">ตกคนละประมาณ ${formatBaht(item.amount / item.splitPeople.length)}</div>` : `<div class="text-[11px] text-rose-600">กรุณาเลือกอย่างน้อย 2 คน</div>`}
-                    </div>
-                ` : "";
+            preview.innerHTML = `
+                <div>ผ่อนงวดละ <strong class="text-amber-800">${formatBaht(perMonth)}</strong> จำนวน <strong>${remainingTerms} งวด</strong> (งวดที่ ${startTerm} ถึง ${totalTerms})</div>
+                <div class="text-[11px] text-slate-500">เริ่มรอบบิล ${formatThaiCycle(firstCycle)} ถึง ${formatThaiCycle(lastCycle)}</div>
+            `;
+        }
 
-                return `
-                    <div class="p-3.5 rounded-2xl bg-violet-50/50 border ${item.cardMatched ? "border-violet-200" : "border-amber-300"} space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <span class="px-2 py-0.5 rounded-lg bg-violet-600 text-white text-[10px] font-bold">#${idx + 1}</span>
-                                <span class="text-xs font-extrabold text-indigo-700">${formatBaht(item.amount)}</span>
-                                <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 text-[10px] font-bold">รอบบิล ${formatThaiCycle(item.cycle)}</span>
-                                ${!item.cardMatched ? `<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-bold">ไม่พบเลขท้ายบัตร (กรุณาเลือก)</span>` : ""}
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <button type="button" onclick="toggleSmsItemSplit(${idx})" class="px-2 py-0.5 rounded-lg text-[11px] font-bold border cursor-pointer ${item.isSplit ? "bg-sky-600 text-white border-sky-600" : "bg-white text-sky-700 border-sky-300 hover:bg-sky-50"}">
-                                    ${item.isSplit ? "✓ หารหลายคน" : "หารหลายคน"}
-                                </button>
-                                <button type="button" onclick="removeParsedSmsItem(${idx})" class="text-xs font-bold text-rose-500 hover:text-rose-700 cursor-pointer">ลบ</button>
-                            </div>
-                        </div>
+        function toggleSplitPeople() {
+            const checked = document.getElementById("txIsSplit")?.checked;
+            document.getElementById("txSplitFields")?.classList.toggle("hidden", !checked);
+            document.getElementById("txSinglePersonGroup")?.classList.toggle("hidden", checked);
+            if (checked && selectedSplitPeople.length === 0) {
+                selectedSplitPeople = state.people.slice(0, 2);
+            }
+            renderSplitPeopleChips();
+            updateSplitPreview();
+        }
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <select onchange="updateParsedSmsField(${idx}, 'cardId', this.value)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800">
-                                ${cardOptions}
-                            </select>
-                            <select onchange="updateParsedSmsField(${idx}, 'person', this.value)" ${item.isSplit ? "disabled" : ""} class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 disabled:opacity-40">
-                                ${personOptions}
-                            </select>
-                        </div>
+        function applyQuickSplitPreset(names) {
+            selectedSplitPeople = names.filter(n => state.people.includes(n));
+            if (selectedSplitPeople.length < 2) {
+                selectedSplitPeople = state.people.slice(0, 2);
+            }
+            setSplitMode("equal");
+            renderSplitPeopleChips();
+            updateSplitPreview();
+        }
 
-                        ${splitChipsHtml}
+        function clearSplitSelection() {
+            selectedSplitPeople = [];
+            splitCustomAmounts = {};
+            renderSplitPeopleChips();
+            updateSplitPreview();
+        }
 
-                        <input type="text" value="${escapeHtml(item.note)}" onchange="updateParsedSmsField(${idx}, 'note', this.value)" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800" placeholder="รายละเอียด / ชื่อร้านค้า">
-                    </div>
-                `;
+        function setSplitMode(mode) {
+            splitMode = mode === "custom" ? "custom" : "equal";
+            const eqBtn = document.getElementById("splitModeEqualBtn");
+            const cuBtn = document.getElementById("splitModeCustomBtn");
+            const customList = document.getElementById("txSplitCustomList");
+
+            if (splitMode === "equal") {
+                eqBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
+                cuBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
+                customList.classList.add("hidden");
+            } else {
+                cuBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-2xs transition cursor-pointer";
+                eqBtn.className = "py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-slate-700 border border-sky-200 hover:bg-sky-50 transition cursor-pointer";
+                customList.classList.remove("hidden");
+            }
+            updateSplitPreview();
+        }
+
+        function toggleSplitPersonChip(person) {
+            const idx = selectedSplitPeople.indexOf(person);
+            if (idx >= 0) {
+                selectedSplitPeople.splice(idx, 1);
+            } else {
+                selectedSplitPeople.push(person);
+            }
+            renderSplitPeopleChips();
+            updateSplitPreview();
+        }
+
+        function renderSplitPeopleChips() {
+            const box = document.getElementById("txSplitPeopleChips");
+            if (!box) return;
+            box.innerHTML = state.people.map(p => {
+                const active = selectedSplitPeople.includes(p);
+                const cls = active
+                    ? "bg-sky-600 text-white border-sky-600 shadow-2xs"
+                    : "bg-white text-slate-700 border-sky-200 hover:bg-sky-50";
+                return `<button type="button" data-person="${escapeHtml(p)}" onclick="toggleSplitPersonChip(this.dataset.person)" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${cls}">${escapeHtml(p)}</button>`;
             }).join("");
         }
 
-        function toggleSmsItemSplit(idx) {
-            const item = parsedSmsItems[idx];
-            if (!item) return;
-            item.isSplit = !item.isSplit;
-            if (item.isSplit && item.splitPeople.length < 2) {
-                const people = sanitizePeopleList(state.people);
-                const second = people.find(p => p !== item.person) || DEFAULT_PEOPLE[1];
-                item.splitPeople = Array.from(new Set([item.person, second]));
+        function updateSplitCustomInput(person, val) {
+            splitCustomAmounts[person] = Math.max(0, parseFloat(val) || 0);
+            updateSplitPreview();
+        }
+
+        function updateSplitPreview() {
+            const preview = document.getElementById("txSplitPreview");
+            const customList = document.getElementById("txSplitCustomList");
+            if (!preview || !document.getElementById("txIsSplit")?.checked) return;
+
+            if (selectedSplitPeople.length < 2) {
+                preview.textContent = "เลือกผู้รับผิดชอบอย่างน้อย 2 คนเพื่อคำนวณยอดแบ่งจ่าย";
+                if (customList) customList.innerHTML = "";
+                return;
             }
-            renderSmsParsedPreview();
-        }
 
-        function toggleSmsItemSplitPerson(idx, person) {
-            const item = parsedSmsItems[idx];
-            if (!item) return;
-            const pos = item.splitPeople.indexOf(person);
-            if (pos >= 0) item.splitPeople.splice(pos, 1);
-            else item.splitPeople.push(person);
-            renderSmsParsedPreview();
-        }
+            const totalAmt = parseFloat(document.getElementById("txAmountInput")?.value) || 0;
+            if (splitMode === "custom" && customList) {
+                customList.innerHTML = selectedSplitPeople.map(p => `
+                    <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-sky-200">
+                        <span class="text-xs font-bold text-slate-800">${escapeHtml(p)}</span>
+                        <input type="number" step="0.01" min="0" value="${splitCustomAmounts[p] || ""}" data-person="${escapeHtml(p)}" oninput="updateSplitCustomInput(this.dataset.person, this.value)" placeholder="0.00" class="w-28 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-right">
+                    </div>
+                `).join("");
 
-        function applySmsItemQuickSplit(idx, names) {
-            const item = parsedSmsItems[idx];
-            if (!item) return;
-            const people = sanitizePeopleList(state.people);
-            item.isSplit = true;
-            item.splitPeople = names.filter(n => people.includes(n));
-            renderSmsParsedPreview();
-        }
-
-        function updateParsedSmsField(idx, field, value) {
-            if (!parsedSmsItems[idx]) return;
-            parsedSmsItems[idx][field] = value;
-            if (field === "cardId") {
-                parsedSmsItems[idx].cardMatched = true;
-                parsedSmsItems[idx].cycle = calculateBillingCycle(parsedSmsItems[idx].date, "card", value);
-                renderSmsParsedPreview();
+                const customSum = selectedSplitPeople.reduce((s, p) => s + (Number(splitCustomAmounts[p]) || 0), 0);
+                preview.innerHTML = `ยอดรวมที่ระบุ: <strong class="text-sky-800">${formatBaht(customSum)}</strong> (จากยอดบิล ${formatBaht(totalAmt)})`;
+            } else {
+                const each = totalAmt > 0 ? Math.round((totalAmt / selectedSplitPeople.length) * 100) / 100 : 0;
+                preview.innerHTML = `หาร <strong>${selectedSplitPeople.length} คน</strong> (${selectedSplitPeople.map(escapeHtml).join(", ")}) ตกคนละ <strong class="text-sky-800">${formatBaht(each)}</strong>`;
             }
         }
 
-        function removeParsedSmsItem(idx) {
-            parsedSmsItems.splice(idx, 1);
-            renderSmsParsedPreview();
+        function editTransaction(txId) {
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx) return;
+
+            openAddTransactionModal(tx.type, tx.cardId);
+            document.getElementById("txEditId").value = tx.id;
+            document.getElementById("txModalTitle").textContent = "แก้ไขรายการ";
+            if (tx.type === "card" && tx.cardId) {
+                document.getElementById("txCardSelect").value = normalizeCardId(tx.cardId) || MASTER_CARDS[0].id;
+            }
+            document.getElementById("txPersonSelect").value = tx.person;
+            document.getElementById("txDateInput").value = tx.date;
+            document.getElementById("txAmountInput").value = tx.amount;
+            document.getElementById("txNoteInput").value = tx.note || "";
+            updateAutoCyclePreview();
         }
 
-        async function saveAllParsedSms() {
-            if (parsedSmsItems.length === 0) return;
-            let lastCycle = selectedCycle;
-            let totalSaved = 0;
+        async function saveTransaction(event) {
+            event.preventDefault();
 
-            for (const item of parsedSmsItems) {
-                const cycle = calculateBillingCycle(item.date, "card", item.cardId);
-                lastCycle = cycle;
+            const editId = document.getElementById("txEditId").value;
+            const type = currentTxMode;
+            const cardId = type === "card" ? document.getElementById("txCardSelect").value : null;
+            const date = document.getElementById("txDateInput").value || getTodayIso();
+            const rawAmount = Math.round((parseFloat(document.getElementById("txAmountInput").value) || 0) * 100) / 100;
+            const note = document.getElementById("txNoteInput").value.trim();
+            const isSplit = document.getElementById("txIsSplit").checked && selectedSplitPeople.length >= 2;
+            const isInst = type === "card" && !editId && document.getElementById("txIsInstallment").checked;
 
-                if (item.isSplit && item.splitPeople.length >= 2) {
-                    const count = item.splitPeople.length;
-                    const exactTotal = Math.round(item.amount * 100) / 100;
-                    const base = Math.floor((exactTotal / count) * 100) / 100;
-                    const splitGroupId = `split_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                    let running = 0;
-                    item.splitPeople.forEach((p, pIdx) => {
-                        const amt = pIdx === count - 1
-                            ? Math.round((exactTotal - running) * 100) / 100
-                            : base;
-                        running = Math.round((running + amt) * 100) / 100;
-                        state.transactions.push({
-                            id: `tx_${Date.now()}_${pIdx}_${Math.random().toString(36).slice(2, 7)}`,
-                            type: "card",
-                            cardId: item.cardId,
-                            person: p,
-                            date: item.date,
-                            cycle,
-                            amount: amt,
-                            note: item.note,
-                            splitGroupId,
-                            splitCount: count,
-                            createdAt: Date.now() + pIdx
-                        });
-                        totalSaved++;
-                    });
+            if (rawAmount <= 0 && !isSplit) {
+                showToast("กรุณากรอกจำนวนเงินให้มากกว่า 0", "error");
+                return;
+            }
+
+            // กรณีแก้ไขรายการเดิม
+            if (editId) {
+                const idx = state.transactions.findIndex(t => t.id === editId);
+                if (idx >= 0) {
+                    const person = document.getElementById("txPersonSelect").value;
+                    state.transactions[idx] = {
+                        ...state.transactions[idx],
+                        type,
+                        cardId,
+                        person,
+                        date,
+                        cycle: calculateBillingCycle(date, type, cardId),
+                        amount: rawAmount,
+                        note
+                    };
+                }
+                closeModal("transactionModal");
+                renderAll();
+                await persistState();
+                showToast("แก้ไขรายการเรียบร้อยแล้ว ✓", "success");
+                return;
+            }
+
+            // สร้างรายการสัดส่วนรายคน (1 คน หรือ หารหลายคน)
+            let shares = [];
+            const splitGroupId = isSplit ? `split_${Date.now()}` : null;
+            if (isSplit) {
+                if (splitMode === "custom") {
+                    shares = selectedSplitPeople
+                        .map(p => ({ person: p, amount: Math.round((Number(splitCustomAmounts[p]) || 0) * 100) / 100 }))
+                        .filter(s => s.amount > 0);
                 } else {
-                    state.transactions.push({
+                    const count = selectedSplitPeople.length;
+                    const baseEach = Math.floor((rawAmount / count) * 100) / 100;
+                    const remainder = Math.round((rawAmount - baseEach * count) * 100) / 100;
+                    shares = selectedSplitPeople.map((p, i) => ({
+                        person: p,
+                        amount: Math.round((baseEach + (i === 0 ? remainder : 0)) * 100) / 100
+                    }));
+                }
+            } else {
+                shares = [{ person: document.getElementById("txPersonSelect").value, amount: rawAmount }];
+            }
+
+            if (shares.length === 0) {
+                showToast("กรุณาระบุยอดเงินสำหรับผู้ร่วมจ่าย", "error");
+                return;
+            }
+
+            const baseCycle = calculateBillingCycle(date, type, cardId);
+
+            if (isInst) {
+                const totalTerms = Math.max(2, parseInt(document.getElementById("txInstallmentTotal").value, 10) || 10);
+                const startTerm = Math.min(totalTerms, Math.max(1, parseInt(document.getElementById("txInstallmentStart").value, 10) || 1));
+                const instMode = document.querySelector('input[name="installmentAmountMode"]:checked')?.value || "total";
+
+                for (const sh of shares) {
+                    const instGroupId = `inst_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                    const monthlyAmt = instMode === "total"
+                        ? Math.round((sh.amount / totalTerms) * 100) / 100
+                        : sh.amount;
+
+                    for (let term = startTerm; term <= totalTerms; term++) {
+                        const offset = term - startTerm;
+                        const rec = {
+                            id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                            type: "card",
+                            cardId,
+                            person: sh.person,
+                            date: addMonthsToIsoDate(date, offset),
+                            cycle: addMonthsToCycle(baseCycle, offset),
+                            amount: monthlyAmt,
+                            note,
+                            installmentGroupId: instGroupId,
+                            installmentCurrent: term,
+                            installmentTotal: totalTerms,
+                            createdAt: Date.now()
+                        };
+                        if (splitGroupId) {
+                            rec.splitGroupId = splitGroupId;
+                            rec.splitCount = shares.length;
+                        }
+                        state.transactions.push(rec);
+                    }
+                }
+            } else {
+                for (const sh of shares) {
+                    const rec = {
                         id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                        type: "card",
-                        cardId: item.cardId,
-                        person: item.person,
-                        date: item.date,
-                        cycle,
-                        amount: item.amount,
-                        note: item.note,
+                        type,
+                        cardId,
+                        person: sh.person,
+                        date,
+                        cycle: baseCycle,
+                        amount: sh.amount,
+                        note,
                         createdAt: Date.now()
-                    });
-                    totalSaved++;
+                    };
+                    if (splitGroupId) {
+                        rec.splitGroupId = splitGroupId;
+                        rec.splitCount = shares.length;
+                    }
+                    state.transactions.push(rec);
                 }
             }
 
-            selectedCycle = lastCycle;
-            parsedSmsItems = [];
-            closeModal("smsImportModal");
+            selectedCycle = baseCycle;
+            closeModal("transactionModal");
             renderAll();
             await persistState();
-            showToast(`บันทึกจาก SMS / ภาพแจ้งเตือนสำเร็จ ${totalSaved} รายการ!`, "success");
+            showToast("บันทึกรายการเรียบร้อยแล้ว ✓", "success");
         }
 
-        // Card Alias
+        function confirmDeleteTransaction(txId) {
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx) return;
+
+            const titleEl = document.getElementById("confirmTitle");
+            const msgEl = document.getElementById("confirmMessage");
+            const actionBtn = document.getElementById("confirmActionBtn");
+            const secondaryBtn = document.getElementById("confirmSecondaryBtn");
+
+            titleEl.textContent = "ยืนยันการลบรายการ";
+            msgEl.textContent = `ต้องการลบรายการ "${tx.note || tx.person}" ยอด ${formatBaht(tx.amount)} ใช่หรือไม่?`;
+
+            actionBtn.onclick = async () => {
+                state.transactions = state.transactions.filter(t => t.id !== txId);
+                closeModal("confirmModal");
+                renderAll();
+                if (!document.getElementById("cardDetailModal")?.classList.contains("hidden")) {
+                    renderCardDetailModal();
+                }
+                await persistState();
+                showToast("ลบรายการเรียบร้อยแล้ว", "info");
+            };
+
+            if (tx.installmentGroupId) {
+                secondaryBtn.classList.remove("hidden");
+                secondaryBtn.onclick = async () => {
+                    state.transactions = state.transactions.filter(t =>
+                        !(t.installmentGroupId === tx.installmentGroupId && t.cycle >= tx.cycle)
+                    );
+                    closeModal("confirmModal");
+                    renderAll();
+                    if (!document.getElementById("cardDetailModal")?.classList.contains("hidden")) {
+                        renderCardDetailModal();
+                    }
+                    await persistState();
+                    showToast("ลบรายการผ่อนทุกงวดที่เหลือเรียบร้อยแล้ว", "info");
+                };
+            } else {
+                secondaryBtn.classList.add("hidden");
+            }
+
+            openModal("confirmModal");
+        }
+
+        // =========================================================================
+        // 9. PEOPLE MANAGEMENT, ALIASES, CLOUD SETTINGS & GOOGLE SHEETS SYNC
+        // =========================================================================
+        async function togglePersonPaid(person) {
+            const key = `${selectedCycle}__${person}`;
+            state.paidStatus[key] = !state.paidStatus[key];
+            renderPage2();
+            await persistState();
+            showToast(state.paidStatus[key] ? `${person}: จ่ายแล้ว ✓` : `${person}: เปลี่ยนเป็นรอชำระ`, "info");
+        }
+
+        function copyPersonSummaryForLine(person) {
+            const items = getTransactionsForSelectedCycle().filter(t => t.person === person);
+            const total = items.reduce((s, t) => s + t.amount, 0);
+            const lines = [
+                `สรุปยอด ${person} — รอบบิล ${formatThaiCycle(selectedCycle)}`,
+                `ยอดรวมทั้งหมด: ${formatBaht(total)} (${items.length} รายการ)`,
+                `------------------------`
+            ];
+            for (const t of items) {
+                const src = t.type === "cash" ? "เงินสด" : t.cardId;
+                const inst = t.installmentTotal > 1 ? ` (ผ่อน ${t.installmentCurrent}/${t.installmentTotal})` : "";
+                lines.push(`• ${formatThaiDateShort(t.date)} [${src}] ${t.note || "-"} : ${formatBaht(t.amount)}${inst}`);
+            }
+            const text = lines.join("\n");
+
+            document.getElementById("lineCopyModalTitle").textContent = `สรุปยอดส่ง LINE — ${person}`;
+            document.getElementById("lineCopyTextarea").value = text;
+            openModal("lineCopyModal");
+
+            try {
+                const ta = document.getElementById("lineCopyTextarea");
+                ta.focus();
+                ta.select();
+                document.execCommand("copy");
+                showToast(`คัดลอกสรุปยอดของ ${person} แล้ว ✓`, "success");
+            } catch (_) {}
+        }
+
+        function copyFromLineModalTextarea() {
+            const ta = document.getElementById("lineCopyTextarea");
+            if (!ta) return;
+            ta.focus();
+            ta.select();
+            document.execCommand("copy");
+            showToast("คัดลอกข้อความเรียบร้อยแล้ว ✓", "success");
+        }
+
         function openAliasModal(cardId) {
             const card = getCardById(cardId);
             if (!card) return;
             document.getElementById("aliasCardId").value = card.id;
-            document.getElementById("aliasCardInfo").textContent = `${card.id} — ${card.name} (สรุปยอด ${card.cutoffDay} / วันจ่าย ${card.dueDay})`;
+            document.getElementById("aliasCardInfo").textContent = `${card.id} — ${card.name} (สรุปยอด ${card.cutoffDay} / จ่าย ${card.dueDay})`;
             document.getElementById("aliasInput").value = state.cardAliases[card.id] || "";
             openModal("aliasModal");
         }
@@ -3582,48 +3360,19 @@
         async function saveCardAlias(event) {
             event.preventDefault();
             const cardId = document.getElementById("aliasCardId").value;
-            const alias = document.getElementById("aliasInput").value.trim();
-            if (alias) state.cardAliases[cardId] = alias;
-            else delete state.cardAliases[cardId];
-
+            const val = document.getElementById("aliasInput").value.trim();
+            if (val) {
+                state.cardAliases[cardId] = val;
+            } else {
+                delete state.cardAliases[cardId];
+            }
             closeModal("aliasModal");
             renderAll();
+            if (!document.getElementById("cardDetailModal")?.classList.contains("hidden")) {
+                renderCardDetailModal();
+            }
             await persistState();
-            showToast("บันทึกชื่อเล่นบัตรเรียบร้อยแล้ว", "success");
-        }
-
-        // People Manager (10 core + up to 5 extra + reorder)
-        function renderPeopleManageList() {
-            const listEl = document.getElementById("peopleManageList");
-            const counterEl = document.getElementById("peopleSlotCounter");
-            const addBtn = document.getElementById("addPersonBtn");
-            const inputEl = document.getElementById("newPersonNameInput");
-            if (!listEl) return;
-
-            const people = sanitizePeopleList(state.people);
-            state.people = people;
-            const remaining = Math.max(0, MAX_PEOPLE - people.length);
-            counterEl.textContent = `ปัจจุบัน ${people.length}/${MAX_PEOPLE} คน (เพิ่มได้อีก ${remaining} คน)`;
-            addBtn.disabled = remaining === 0;
-            inputEl.disabled = remaining === 0;
-
-            listEl.innerHTML = people.map((person, idx) => {
-                const isCore = DEFAULT_PEOPLE.includes(person);
-                return `
-                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
-                            <span class="text-sm font-bold text-slate-800 truncate">${escapeHtml(person)}</span>
-                            ${isCore ? `<span class="px-1.5 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[10px] font-semibold">หลัก</span>` : `<span class="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-semibold">เพิ่ม</span>`}
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="movePerson(${idx}, -1)" ${idx === 0 ? "disabled" : ""} class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-30 cursor-pointer" title="เลื่อนขึ้น">▲</button>
-                            <button type="button" onclick="movePerson(${idx}, 1)" ${idx === people.length - 1 ? "disabled" : ""} class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-30 cursor-pointer" title="เลื่อนลง">▼</button>
-                            ${!isCore ? `<button type="button" onclick="removeExtraPerson(${idx})" class="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 text-xs font-bold cursor-pointer" title="ลบชื่อนี้">✕</button>` : ""}
-                        </div>
-                    </div>
-                `;
-            }).join("");
+            showToast("บันทึกชื่อเล่นบัตรแล้ว ✓", "success");
         }
 
         function openPeopleModal() {
@@ -3631,476 +3380,104 @@
             openModal("peopleModal");
         }
 
+        function renderPeopleManageList() {
+            const listEl = document.getElementById("peopleManageList");
+            const counterEl = document.getElementById("peopleSlotCounter");
+            if (!listEl) return;
+
+            counterEl.textContent = `ทั้งหมด ${state.people.length}/${MAX_PEOPLE} คน (10 คนหลัก + เพิ่มได้อีก 5 คน)`;
+            listEl.innerHTML = state.people.map((p, idx) => {
+                const isCore = DEFAULT_PEOPLE.includes(p);
+                return `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-6 h-6 rounded-lg bg-violet-100 text-violet-700 text-xs font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
+                            <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(p)}</span>
+                            ${isCore ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[9px] font-bold">หลัก</span>` : ""}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="movePersonOrder(${idx}, -1)" ${idx === 0 ? "disabled" : ""} class="p-1.5 rounded-lg bg-white border border-slate-200 text-xs disabled:opacity-30 cursor-pointer">▲</button>
+                            <button type="button" onclick="movePersonOrder(${idx}, 1)" ${idx === state.people.length - 1 ? "disabled" : ""} class="p-1.5 rounded-lg bg-white border border-slate-200 text-xs disabled:opacity-30 cursor-pointer">▼</button>
+                            ${!isCore ? `<button type="button" onclick="removeExtraPerson(${idx})" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-bold cursor-pointer">ลบ</button>` : ""}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
         async function addNewPerson(event) {
             event.preventDefault();
             const input = document.getElementById("newPersonNameInput");
-            const name = input.value.trim();
+            const name = (input?.value || "").trim();
             if (!name) return;
-
             if (state.people.length >= MAX_PEOPLE) {
                 showToast(`เพิ่มรายชื่อได้สูงสุด ${MAX_PEOPLE} คน`, "error");
                 return;
             }
             if (state.people.some(p => p.toLowerCase() === name.toLowerCase())) {
-                showToast("มีชื่อนี้อยู่ในระบบแล้ว", "error");
+                showToast("มีรายชื่อนี้อยู่แล้ว", "error");
                 return;
             }
-
             state.people.push(name);
             input.value = "";
             renderPeopleManageList();
-            renderAll();
+            renderPage2();
             await persistState();
-            showToast(`เพิ่มชื่อ "${name}" เรียบร้อยแล้ว`, "success");
+            showToast(`เพิ่ม "${name}" เรียบร้อยแล้ว ✓`, "success");
         }
 
-        async function movePerson(index, direction) {
-            const target = index + direction;
+        async function movePersonOrder(idx, dir) {
+            const target = idx + dir;
             if (target < 0 || target >= state.people.length) return;
-            const temp = state.people[index];
-            state.people[index] = state.people[target];
+            const temp = state.people[idx];
+            state.people[idx] = state.people[target];
             state.people[target] = temp;
             renderPeopleManageList();
-            renderAll();
+            renderPage2();
             await persistState();
         }
 
-        async function removeExtraPerson(index) {
-            const name = state.people[index];
+        async function removeExtraPerson(idx) {
+            const name = state.people[idx];
             if (!name || DEFAULT_PEOPLE.includes(name)) return;
-            state.people.splice(index, 1);
+            state.people.splice(idx, 1);
             renderPeopleManageList();
-            renderAll();
+            renderPage2();
             await persistState();
-            showToast(`ลบชื่อ "${name}" แล้ว`, "info");
         }
 
         async function resetPeopleOrderToDefault() {
             const extras = state.people.filter(p => !DEFAULT_PEOPLE.includes(p));
             state.people = [...DEFAULT_PEOPLE, ...extras].slice(0, MAX_PEOPLE);
             renderPeopleManageList();
-            renderAll();
-            await persistState();
-            showToast("เรียงลำดับเริ่มต้นเรียบร้อยแล้ว", "success");
-        }
-
-        // Paid Toggle & Copy for LINE
-        async function togglePersonPaid(person) {
-            const key = `${selectedCycle}__${person}`;
-            state.paidStatus[key] = !state.paidStatus[key];
             renderPage2();
             await persistState();
         }
 
-        async function copyPersonSummaryForLine(person) {
-            const items = getTransactionsForSelectedCycle().filter(t => t.person === person);
-            const total = items.reduce((s, t) => s + t.amount, 0);
-
-            let lines = [
-                `📌 สรุปยอด ${person} — รอบบิล ${formatThaiCycle(selectedCycle)}`,
-                `━━━━━━━━━━━━━━━━━━`
-            ];
-
-            if (items.length === 0) {
-                lines.push("ไม่มีรายการในรอบบิลนี้");
-            } else {
-                items.forEach((t, i) => {
-                    const card = t.type === "card" ? getCardById(t.cardId) : null;
-                    const src = t.type === "cash" ? "เงินสด" : (card ? `${card.id} ${card.name}` : t.cardId);
-                    const instTag = (t.installmentCurrent && t.installmentTotal) ? ` [ผ่อน ${t.installmentCurrent}/${t.installmentTotal}]` : "";
-                    const splitTag = (t.splitCount && t.splitCount > 1) ? ` [หาร ${t.splitCount} คน]` : "";
-                    lines.push(`${i + 1}. [${formatThaiDateShort(t.date)}] ${src}${instTag}${splitTag}`);
-                    if (t.note) lines.push(`   • ${t.note}`);
-                    lines.push(`   = ${formatBaht(t.amount)}`);
-                });
-            }
-
-            lines.push(`━━━━━━━━━━━━━━━━━━`);
-            lines.push(`💰 ยอดรวมสุทธิ: ${formatBaht(total)}`);
-
-            const text = lines.join("\n");
-
-            try {
-                if (navigator.clipboard && window.isSecureContext) {
-                    await navigator.clipboard.writeText(text);
-                    showToast(`คัดลอกสรุปยอดของ ${person} สำหรับส่ง LINE แล้ว ✓`, "success");
-                    return;
-                }
-            } catch (_) {}
-
-            const ta = document.createElement("textarea");
-            ta.value = text;
-            ta.setAttribute("readonly", "");
-            ta.style.position = "fixed";
-            ta.style.top = "0";
-            ta.style.left = "0";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.focus();
-            ta.select();
-            ta.setSelectionRange(0, ta.value.length);
-            let copied = false;
-            try {
-                copied = document.execCommand("copy");
-            } catch (_) {}
-            document.body.removeChild(ta);
-
-            if (copied) {
-                showToast(`คัดลอกสรุปยอดของ ${person} สำหรับส่ง LINE แล้ว ✓`, "success");
-            } else {
-                document.getElementById("lineCopyModalTitle").textContent = `สรุปยอด ${person} (กด Ctrl+C เพื่อคัดลอก)`;
-                const box = document.getElementById("lineCopyTextarea");
-                box.value = text;
-                openModal("lineCopyModal");
-                setTimeout(() => { box.focus(); box.select(); }, 50);
-            }
-        }
-
-        function copyFromLineModalTextarea() {
-            const box = document.getElementById("lineCopyTextarea");
-            if (!box) return;
-            box.focus();
-            box.select();
-            try {
-                document.execCommand("copy");
-                showToast("คัดลอกข้อความเรียบร้อยแล้ว ✓", "success");
-                closeModal("lineCopyModal");
-            } catch (_) {
-                showToast("กด Ctrl+C (หรือ Cmd+C) เพื่อคัดลอกข้อความในช่อง", "info");
-            }
-        }
-
-        // =========================================================================
-        // 9. BACKUP / IMPORT / EXCEL CSV / GOOGLE SHEETS SYNC / CLOUD SETTINGS
-        // =========================================================================
-        function exportExcelCsv() {
-            const headers = ["รอบบิล", "วันที่", "ประเภท", "บัตรเครดิต", "ชื่อบัตร", "ผู้รับผิดชอบ", "จำนวนเงิน", "งวดผ่อน", "รายละเอียด", "จ่ายธนาคารแล้ว"];
-            const rows = state.transactions
-                .slice()
-                .sort((a, b) => (a.cycle || "").localeCompare(b.cycle || "") || (a.date || "").localeCompare(b.date || ""))
-                .map(t => {
-                    const card = t.type === "card" ? getCardById(t.cardId) : null;
-                    const inst = (t.installmentCurrent && t.installmentTotal) ? `${t.installmentCurrent}/${t.installmentTotal}` : "";
-                    const bankPaid = (t.type === "card" && state.cardPaidStatus?.[`${t.cycle}__${t.cardId}`]) ? "จ่ายแล้ว" : "";
-                    return [
-                        t.cycle || "",
-                        t.date || "",
-                        t.type === "cash" ? "เงินสด" : "บัตรเครดิต",
-                        t.cardId || "",
-                        card ? card.name : "",
-                        t.person || "",
-                        Number(t.amount || 0).toFixed(2),
-                        inst,
-                        String(t.note || "").replace(/\r?\n/g, " "),
-                        bankPaid
-                    ];
-                });
-
-            const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-            const csvContent = "\uFEFF" + [headers, ...rows].map(r => r.map(csvEscape).join(",")).join("\n");
-            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `mix-creditcard-${getTodayIso()}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast(`ส่งออกไฟล์ Excel (.csv) เรียบร้อยแล้ว (${rows.length} รายการ)`, "success");
-        }
-
-        const APPS_SCRIPT_TEMPLATE = `function doGet(e) {
-  return ContentService.createTextOutput(JSON.stringify({
-    ok: true,
-    message: "Mix creditcard Web App is active and ready!"
-  })).setMimeType(ContentService.MimeType.JSON);
-}
-
-function doPost(e) {
-  try {
-    var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
-    var payload = JSON.parse(raw);
-    return writePayloadToSheets(payload);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}
-
-function writePayloadToSheets(payload) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  // 1. แผ่นงาน All_Transactions (อัปเดตทับไฟล์เดิมทุกครั้ง)
-  var txSheet = ss.getSheetByName("All_Transactions") || ss.insertSheet("All_Transactions");
-  txSheet.clearContents();
-  var txRows = [["รอบบิล", "วันที่", "ประเภท", "บัตรเครดิต", "ชื่อบัตร", "ผู้รับผิดชอบ", "จำนวนเงิน", "งวดผ่อน", "รายละเอียด", "จ่ายธนาคารแล้ว"]];
-  (payload.transactions || []).forEach(function(t) {
-    txRows.push([t.cycle, t.date, t.typeLabel, t.cardId, t.cardName, t.person, t.amount, t.installment, t.note, t.bankPaid]);
-  });
-  txSheet.getRange(1, 1, txRows.length, txRows[0].length).setValues(txRows);
-
-  // 2. แผ่นงาน Summary_By_Person (สรุปยอดรายคนของรอบบิลล่าสุด)
-  var pSheet = ss.getSheetByName("Summary_By_Person") || ss.insertSheet("Summary_By_Person");
-  pSheet.clearContents();
-  var pRows = [["รอบบิล", "ผู้รับผิดชอบ", "ยอดบัตรเครดิต", "ยอดเงินสด", "ยอดรวมสุทธิ", "สถานะโอนคืน"]];
-  (payload.personSummary || []).forEach(function(p) {
-    pRows.push([payload.selectedCycle, p.person, p.cardSum, p.cashSum, p.total, p.paid ? "จ่ายแล้ว" : "รอชำระ"]);
-  });
-  pSheet.getRange(1, 1, pRows.length, pRows[0].length).setValues(pRows);
-
-  // 3. แผ่นงาน Summary_By_Card (สรุปยอดแยกตามบัตร)
-  var cSheet = ss.getSheetByName("Summary_By_Card") || ss.insertSheet("Summary_By_Card");
-  cSheet.clearContents();
-  var cRows = [["รอบบิล", "บัตรเครดิต", "ชื่อบัตร", "วันสรุปยอด", "วันครบกำหนดจ่าย", "จำนวนรายการ", "ยอดรวม", "จ่ายธนาคารแล้ว"]];
-  (payload.cardSummary || []).forEach(function(c) {
-    cRows.push([payload.selectedCycle, c.cardId, c.cardName, c.cutoffDay, c.dueDay, c.count, c.total, c.bankPaid ? "จ่ายแล้ว" : "ยังไม่จ่าย"]);
-  });
-  cSheet.getRange(1, 1, cRows.length, cRows[0].length).setValues(cRows);
-
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, updatedAt: new Date().toISOString() }))
-    .setMimeType(ContentService.MimeType.JSON);
-}`;
-
-        function openGoogleSheetModal() {
-            const url = localStorage.getItem(GSHEET_URL_KEY) || "";
-            const autoEod = localStorage.getItem(GSHEET_AUTO_EOD_KEY) === "true";
-            const autoTime = localStorage.getItem(GSHEET_AUTO_TIME_KEY) || "21:00";
-            const lastSync = localStorage.getItem(GSHEET_LAST_SYNC_KEY) || "";
-
-            document.getElementById("gsheetWebhookInput").value = url;
-            document.getElementById("gsheetAutoEodCheckbox").checked = autoEod;
-            document.getElementById("gsheetAutoTimeInput").value = autoTime;
-            document.getElementById("appsScriptPreview").textContent = APPS_SCRIPT_TEMPLATE;
-
-            const banner = document.getElementById("gsheetStatusBanner");
-            if (url) {
-                banner.innerHTML = `<strong class="text-emerald-700">✓ เชื่อมต่อ Web App URL แล้ว</strong>${lastSync ? ` • อัปเดตล่าสุด: <strong>${escapeHtml(lastSync)}</strong>` : " • ยังไม่เคยกดอัปเดต"}`;
-            } else {
-                banner.innerHTML = `<strong class="text-amber-700">⚠ ยังไม่ได้ตั้งค่า Google Sheet URL</strong> — ทำตามขั้นตอนด้านล่างครั้งเดียวเพื่ออัปเดตทับไฟล์ Google Sheet เดิมได้ทุกวัน`;
-            }
-            openModal("googleSheetModal");
-        }
-
-        function saveGoogleSheetSettings() {
-            const url = (document.getElementById("gsheetWebhookInput")?.value || "").trim();
-            const autoEod = Boolean(document.getElementById("gsheetAutoEodCheckbox")?.checked);
-            const autoTime = document.getElementById("gsheetAutoTimeInput")?.value || "21:00";
-
-            localStorage.setItem(GSHEET_URL_KEY, url);
-            localStorage.setItem(GSHEET_AUTO_EOD_KEY, String(autoEod));
-            localStorage.setItem(GSHEET_AUTO_TIME_KEY, autoTime);
-
-            openGoogleSheetModal();
-            showToast("บันทึกการตั้งค่า Google Sheet เรียบร้อยแล้ว", "success");
-        }
-
-        function copyAppsScriptCode() {
-            const ta = document.createElement("textarea");
-            ta.value = APPS_SCRIPT_TEMPLATE;
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.select();
-            try {
-                document.execCommand("copy");
-                showToast("คัดลอกโค้ด Apps Script เรียบร้อยแล้ว!", "success");
-            } catch (_) {
-                showToast("ไม่สามารถคัดลอกได้", "error");
-            }
-            document.body.removeChild(ta);
-        }
-
-        function buildGoogleSheetPayload() {
-            const cycleTxs = getTransactionsForSelectedCycle();
-            const people = sanitizePeopleList(state.people);
-
-            const transactions = state.transactions
-                .slice()
-                .sort((a, b) => (a.cycle || "").localeCompare(b.cycle || "") || (a.date || "").localeCompare(b.date || ""))
-                .map(t => {
-                    const card = t.type === "card" ? getCardById(t.cardId) : null;
-                    return {
-                        cycle: t.cycle || "",
-                        date: t.date || "",
-                        typeLabel: t.type === "cash" ? "เงินสด" : "บัตรเครดิต",
-                        cardId: t.cardId || "",
-                        cardName: card ? card.name : "",
-                        person: t.person || "",
-                        amount: Number(t.amount || 0),
-                        installment: (t.installmentCurrent && t.installmentTotal) ? `${t.installmentCurrent}/${t.installmentTotal}` : "",
-                        note: t.note || "",
-                        bankPaid: (t.type === "card" && state.cardPaidStatus?.[`${t.cycle}__${t.cardId}`]) ? "จ่ายแล้ว" : ""
-                    };
-                });
-
-            const personSummary = people.map(person => {
-                const items = cycleTxs.filter(t => t.person === person);
-                const cardSum = items.filter(t => t.type === "card").reduce((s, t) => s + t.amount, 0);
-                const cashSum = items.filter(t => t.type === "cash").reduce((s, t) => s + t.amount, 0);
-                return {
-                    person,
-                    cardSum: Math.round(cardSum * 100) / 100,
-                    cashSum: Math.round(cashSum * 100) / 100,
-                    total: Math.round((cardSum + cashSum) * 100) / 100,
-                    paid: Boolean(state.paidStatus?.[`${selectedCycle}__${person}`])
-                };
-            });
-
-            const cardSummary = MASTER_CARDS.map(card => {
-                const items = cycleTxs.filter(t => t.type === "card" && normalizeCardId(t.cardId) === card.id);
-                const total = items.reduce((s, t) => s + t.amount, 0);
-                return {
-                    cardId: card.id,
-                    cardName: card.name,
-                    cutoffDay: card.cutoffDay,
-                    dueDay: card.dueDay,
-                    count: items.length,
-                    total: Math.round(total * 100) / 100,
-                    bankPaid: Boolean(state.cardPaidStatus?.[`${selectedCycle}__${card.id}`])
-                };
-            });
-
-            return {
-                app: "Mix creditcard",
-                selectedCycle,
-                exportedAt: new Date().toISOString(),
-                transactions,
-                personSummary,
-                cardSummary
-            };
-        }
-
-        async function syncToGoogleSheet(isSilentAuto = false) {
-            const url = (document.getElementById("gsheetWebhookInput")?.value || localStorage.getItem(GSHEET_URL_KEY) || "").trim();
-            if (!url) {
-                if (!isSilentAuto) showToast("กรุณาวางลิงก์ Google Apps Script Web App URL ก่อน", "error");
-                return;
-            }
-            localStorage.setItem(GSHEET_URL_KEY, url);
-
-            const btn = document.getElementById("gsheetSyncNowBtn");
-            if (btn && !isSilentAuto) {
-                btn.disabled = true;
-                btn.textContent = "กำลังส่งข้อมูลลง Google Sheet...";
-            }
-
-            try {
-                const payload = buildGoogleSheetPayload();
-                await fetch(url, {
-                    method: "POST",
-                    mode: "no-cors",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    body: JSON.stringify(payload)
-                });
-                const nowStr = `${getTodayIso()} ${new Date().toTimeString().slice(0, 5)}`;
-                localStorage.setItem(GSHEET_LAST_SYNC_KEY, nowStr);
-                if (!isSilentAuto) {
-                    openGoogleSheetModal();
-                    showToast("อัปเดตข้อมูลลงไฟล์ Google Sheet เดิมเรียบร้อยแล้ว!", "success");
-                } else {
-                    showToast("อัปเดต Google Sheet ประจำสิ้นวันอัตโนมัติแล้ว ✓", "success");
-                }
-            } catch (err) {
-                if (!isSilentAuto) showToast("ส่งข้อมูลไม่สำเร็จ: " + (err.message || "Error"), "error");
-            } finally {
-                if (btn && !isSilentAuto) {
-                    btn.disabled = false;
-                    btn.textContent = "อัปเดตลง Google Sheet ทันที (ทับไฟล์เดิม)";
-                }
-            }
-        }
-
-        function checkAutoEndOfDayGoogleSheetSync() {
-            const url = (localStorage.getItem(GSHEET_URL_KEY) || "").trim();
-            const autoEod = localStorage.getItem(GSHEET_AUTO_EOD_KEY) === "true";
-            if (!url || !autoEod) return;
-
-            const autoTime = localStorage.getItem(GSHEET_AUTO_TIME_KEY) || "21:00";
-            const [targetH, targetM] = autoTime.split(":").map(Number);
-            const now = new Date();
-            const isPastTarget = (now.getHours() > targetH) || (now.getHours() === targetH && now.getMinutes() >= targetM);
-            const today = getTodayIso();
-            const lastSync = localStorage.getItem(GSHEET_LAST_SYNC_KEY) || "";
-
-            if (isPastTarget && !lastSync.startsWith(today)) {
-                syncToGoogleSheet(true);
-            }
-        }
-
-        function exportBackupJson() {
-            const payload = {
-                app: "Mix creditcard",
-                exportedAt: new Date().toISOString(),
-                data: state
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `mix-creditcard-backup-${getTodayIso()}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast("ดาวน์โหลดไฟล์สำรองข้อมูลเรียบร้อยแล้ว", "success");
-        }
-
-        function importBackupJson(event) {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                try {
-                    const parsed = JSON.parse(e.target.result);
-                    const incoming = parsed.data || parsed;
-                    if (!incoming || !Array.isArray(incoming.transactions)) {
-                        throw new Error("รูปแบบไฟล์ไม่ถูกต้อง");
-                    }
-                    applyIncomingState(incoming, true);
-                    renderAll();
-                    await persistState();
-                    showToast(`นำเข้าข้อมูลสำเร็จ (${state.transactions.length} รายการ)`, "success");
-                } catch (err) {
-                    showToast("นำเข้าไฟล์ไม่สำเร็จ: " + err.message, "error");
-                } finally {
-                    event.target.value = "";
-                }
-            };
-            reader.readAsText(file);
-        }
-
         function openCloudModal() {
-            const cfg = getActiveFirebaseConfig();
-            document.getElementById("firebaseConfigTextarea").value = JSON.stringify(cfg, null, 2);
-            const statusEl = document.getElementById("cloudDetailStatus");
-            if (isCloudConnected) {
-                statusEl.innerHTML = `<strong class="text-emerald-700">✓ เชื่อมต่อ Live Sync สำเร็จ</strong> (โปรเจกต์: <code>${escapeHtml(cfg.projectId)}</code>)`;
-            } else {
-                statusEl.innerHTML = `<strong class="text-amber-700">⚠ กำลังทำงานใน Local Mode</strong><br><span class="text-slate-500">${escapeHtml(lastCloudError || "ยังไม่ได้เชื่อมต่อ Cloud หรือ Firestore Rules ยังไม่อนุญาตให้อ่าน/เขียน")}</span>`;
+            const statusBox = document.getElementById("cloudDetailStatus");
+            const ta = document.getElementById("firebaseConfigTextarea");
+            if (statusBox) {
+                statusBox.textContent = isCloudConnected
+                    ? "สถานะ: เชื่อมต่อ Firebase Cloud (Live Sync) สำเร็จแล้ว ✓"
+                    : `สถานะ: Local Mode (${lastCloudError || "กำลังทำงานแบบออฟไลน์"})`;
+            }
+            if (ta) {
+                ta.value = JSON.stringify(getActiveFirebaseConfig(), null, 2);
             }
             openModal("cloudModal");
         }
 
-        function parseFirebaseConfigInput(rawText) {
-            const trimmed = rawText.trim();
-            try { return JSON.parse(trimmed); } catch (_) {}
-            const match = trimmed.match(/\{[\s\S]*\}/);
-            if (!match) throw new Error("ไม่พบโครงสร้าง { ... } ของ firebaseConfig");
-            const jsonLike = match[0]
-                .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
-                .replace(/'/g, '"')
-                .replace(/,\s*\}/g, "}");
-            return JSON.parse(jsonLike);
-        }
-
         async function saveCustomFirebaseConfig() {
-            const raw = document.getElementById("firebaseConfigTextarea").value;
+            const raw = document.getElementById("firebaseConfigTextarea")?.value || "";
             try {
-                const parsed = parseFirebaseConfigInput(raw);
-                if (!parsed.apiKey || !parsed.projectId) {
-                    throw new Error("ต้องมี apiKey และ projectId");
-                }
+                const jsonMatch = raw.match(/\{[\s\S]*\}/);
+                const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
+                if (!parsed.apiKey || !parsed.projectId) throw new Error("ไม่พบ apiKey หรือ projectId");
                 localStorage.setItem(CUSTOM_FB_CONFIG_KEY, JSON.stringify(parsed));
                 closeModal("cloudModal");
-                showToast("บันทึกค่า Cloud แล้ว กำลังเชื่อมต่อใหม่...", "info");
                 await initFirebaseLiveSync();
+                showToast("บันทึกการตั้งค่า Cloud แล้ว ✓", "success");
             } catch (err) {
                 showToast("รูปแบบ Firebase Config ไม่ถูกต้อง: " + err.message, "error");
             }
@@ -4109,40 +3486,238 @@ function writePayloadToSheets(payload) {
         async function resetFirebaseConfigToDefault() {
             localStorage.removeItem(CUSTOM_FB_CONFIG_KEY);
             document.getElementById("firebaseConfigTextarea").value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-            showToast("คืนค่าโปรเจกต์ mix-creditcard แล้ว", "info");
             await initFirebaseLiveSync();
+            showToast("คืนค่า Firebase เริ่มต้นแล้ว ✓", "success");
+        }
+
+        // Google Sheets Sync
+        const APPS_SCRIPT_CODE = `function doGet(e) {
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, message: "Mix creditcard Web App is active!" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    var payload = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    var txSheet = ss.getSheetByName("All_Transactions") || ss.insertSheet("All_Transactions");
+    txSheet.clearContents();
+    var txRows = [["รอบบิล", "วันที่", "ประเภท", "บัตรเครดิต", "ชื่อบัตร", "ผู้รับผิดชอบ", "จำนวนเงิน", "งวดผ่อน", "รายละเอียด", "จ่ายธนาคารแล้ว"]];
+    (payload.transactions || []).forEach(function(t) {
+      txRows.push([t.cycle, t.date, t.typeLabel, t.cardId, t.cardName, t.person, t.amount, t.installment, t.note, t.bankPaid]);
+    });
+    txSheet.getRange(1, 1, txRows.length, txRows[0].length).setValues(txRows);
+
+    var pSheet = ss.getSheetByName("Summary_By_Person") || ss.insertSheet("Summary_By_Person");
+    pSheet.clearContents();
+    var pRows = [["รอบบิล", "ผู้รับผิดชอบ", "ยอดบัตรเครดิต", "ยอดเงินสด", "ยอดรวมสุทธิ", "สถานะโอนคืน"]];
+    (payload.personSummary || []).forEach(function(p) {
+      pRows.push([payload.selectedCycle, p.person, p.cardSum, p.cashSum, p.total, p.paid ? "จ่ายแล้ว" : "รอชำระ"]);
+    });
+    pSheet.getRange(1, 1, pRows.length, pRows[0].length).setValues(pRows);
+
+    var cSheet = ss.getSheetByName("Summary_By_Card") || ss.insertSheet("Summary_By_Card");
+    cSheet.clearContents();
+    var cRows = [["รอบบิล", "บัตรเครดิต", "ชื่อบัตร", "วันสรุปยอด", "วันครบกำหนดจ่าย", "จำนวนรายการ", "ยอดรวม", "จ่ายธนาคารแล้ว"]];
+    (payload.cardSummary || []).forEach(function(c) {
+      cRows.push([payload.selectedCycle, c.cardId, c.cardName, c.cutoffDay, c.dueDay, c.count, c.total, c.bankPaid ? "จ่ายแล้ว" : "ยังไม่จ่าย"]);
+    });
+    cSheet.getRange(1, 1, cRows.length, cRows[0].length).setValues(cRows);
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+        function openGoogleSheetModal() {
+            document.getElementById("gsheetWebhookInput").value = localStorage.getItem(GSHEET_URL_KEY) || "";
+            document.getElementById("gsheetAutoEodCheckbox").checked = localStorage.getItem(GSHEET_AUTO_EOD_KEY) === "1";
+            document.getElementById("gsheetAutoTimeInput").value = localStorage.getItem(GSHEET_AUTO_TIME_KEY) || "21:00";
+            document.getElementById("appsScriptPreview").textContent = APPS_SCRIPT_CODE;
+            const lastSync = localStorage.getItem(GSHEET_LAST_SYNC_KEY);
+            document.getElementById("gsheetStatusBanner").textContent = lastSync
+                ? `ซิงค์ล่าสุดเมื่อ: ${lastSync}`
+                : "ยังไม่ได้เชื่อมต่อ Google Sheet — วางลิงก์ Web App URL ด้านล่างเพื่อเริ่มต้น";
+            openModal("googleSheetModal");
+        }
+
+        function saveGoogleSheetSettings() {
+            const url = document.getElementById("gsheetWebhookInput").value.trim();
+            const auto = document.getElementById("gsheetAutoEodCheckbox").checked ? "1" : "0";
+            const time = document.getElementById("gsheetAutoTimeInput").value || "21:00";
+            localStorage.setItem(GSHEET_URL_KEY, url);
+            localStorage.setItem(GSHEET_AUTO_EOD_KEY, auto);
+            localStorage.setItem(GSHEET_AUTO_TIME_KEY, time);
+            showToast("บันทึกการตั้งค่า Google Sheet แล้ว ✓", "success");
+        }
+
+        function copyAppsScriptCode() {
+            const ta = document.createElement("textarea");
+            ta.value = APPS_SCRIPT_CODE;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            showToast("คัดลอกโค้ด Apps Script เรียบร้อยแล้ว ✓", "success");
+        }
+
+        async function syncToGoogleSheet(silent = false) {
+            const url = (document.getElementById("gsheetWebhookInput")?.value || localStorage.getItem(GSHEET_URL_KEY) || "").trim();
+            if (!url) {
+                if (!silent) showToast("กรุณาวางลิงก์ Google Apps Script Web App URL ก่อน", "error");
+                return;
+            }
+
+            const cycleTxs = getTransactionsForSelectedCycle();
+            const payload = {
+                selectedCycle,
+                transactions: state.transactions.map(t => {
+                    const card = t.type === "card" ? getCardById(t.cardId) : null;
+                    return {
+                        cycle: t.cycle,
+                        date: t.date,
+                        typeLabel: t.type === "cash" ? "เงินสด" : "บัตรเครดิต",
+                        cardId: t.cardId || "-",
+                        cardName: card ? card.name : "-",
+                        person: t.person,
+                        amount: t.amount,
+                        installment: t.installmentTotal > 1 ? `${t.installmentCurrent}/${t.installmentTotal}` : "",
+                        note: t.note || "",
+                        bankPaid: t.type === "card" && state.cardPaidStatus?.[`${t.cycle}__${t.cardId}`] ? "จ่ายแล้ว" : ""
+                    };
+                }),
+                personSummary: state.people.map(p => {
+                    const items = cycleTxs.filter(t => t.person === p);
+                    const cardSum = items.filter(t => t.type === "card").reduce((s, t) => s + t.amount, 0);
+                    const cashSum = items.filter(t => t.type === "cash").reduce((s, t) => s + t.amount, 0);
+                    return {
+                        person: p,
+                        cardSum,
+                        cashSum,
+                        total: cardSum + cashSum,
+                        paid: Boolean(state.paidStatus?.[`${selectedCycle}__${p}`])
+                    };
+                }),
+                cardSummary: MASTER_CARDS.map(c => {
+                    const items = cycleTxs.filter(t => t.type === "card" && normalizeCardId(t.cardId) === c.id);
+                    return {
+                        cardId: c.id,
+                        cardName: c.name,
+                        cutoffDay: c.cutoffDay,
+                        dueDay: c.dueDay,
+                        count: items.length,
+                        total: items.reduce((s, t) => s + t.amount, 0),
+                        bankPaid: Boolean(state.cardPaidStatus?.[`${selectedCycle}__${c.id}`])
+                    };
+                })
+            };
+
+            try {
+                await fetch(url, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify(payload)
+                });
+                const stamp = new Date().toLocaleString("th-TH");
+                localStorage.setItem(GSHEET_LAST_SYNC_KEY, stamp);
+                if (!silent) showToast("ส่งข้อมูลอัปเดตลง Google Sheet เรียบร้อยแล้ว ✓", "success");
+            } catch (err) {
+                if (!silent) showToast("ส่งข้อมูลไม่สำเร็จ: " + err.message, "error");
+            }
+        }
+
+        // Export / Backup / Restore
+        function exportExcelCsv() {
+            const cycleTxs = getTransactionsForSelectedCycle();
+            const rows = [
+                ["รอบบิล", "วันที่", "ประเภท", "บัตรเครดิต", "ผู้รับผิดชอบ", "จำนวนเงิน", "งวดผ่อน", "รายละเอียด"]
+            ];
+            for (const t of cycleTxs) {
+                rows.push([
+                    t.cycle,
+                    t.date,
+                    t.type === "cash" ? "เงินสด" : "บัตรเครดิต",
+                    t.cardId || "-",
+                    t.person,
+                    t.amount,
+                    t.installmentTotal > 1 ? `${t.installmentCurrent}/${t.installmentTotal}` : "",
+                    `"${String(t.note || "").replace(/"/g, '""')}"`
+                ]);
+            }
+            const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `mix-creditcard-${selectedCycle}.csv`;
+            a.click();
+            showToast("ส่งออกไฟล์ Excel (.csv) เรียบร้อยแล้ว ✓", "success");
+        }
+
+        function exportBackupJson() {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `mix-creditcard-backup-${getTodayIso()}.json`;
+            a.click();
+            showToast("ดาวน์โหลดไฟล์สำรองข้อมูลแล้ว ✓", "success");
+        }
+
+        async function importBackupJson(event) {
+            const file = event?.target?.files?.[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const parsed = JSON.parse(text);
+                if (!parsed || !Array.isArray(parsed.transactions)) {
+                    throw new Error("โครงสร้างไฟล์สำรองข้อมูลไม่ถูกต้อง");
+                }
+                applyIncomingState({ ...parsed, updatedAt: Date.now() }, true);
+                renderAll();
+                await persistState();
+                showToast(`นำเข้าข้อมูลสำเร็จ (${state.transactions.length} รายการ) ✓`, "success");
+            } catch (err) {
+                showToast("นำเข้าไฟล์ไม่สำเร็จ: " + err.message, "error");
+            }
+            event.target.value = "";
         }
 
         // =========================================================================
-        // 10. UI NAVIGATION & TOASTS
+        // 10. NAVIGATION, MODALS, TOAST & URL QUERY INITIALIZATION
         // =========================================================================
         function switchTab(tabNum) {
             currentTab = tabNum;
-            const p1 = document.getElementById("page1Section");
-            const p2 = document.getElementById("page2Section");
-            const p3 = document.getElementById("page3Section");
-            const b1 = document.getElementById("tabBtnPage1");
-            const b2 = document.getElementById("tabBtnPage2");
-            const b3 = document.getElementById("tabBtnPage3");
-
-            const activeCls = "flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-xs transition cursor-pointer";
-            const idleCls = "flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
-
-            p1?.classList.toggle("hidden", tabNum !== 1);
-            p2?.classList.toggle("hidden", tabNum !== 2);
-            p3?.classList.toggle("hidden", tabNum !== 3);
-
-            if (b1) b1.className = tabNum === 1 ? activeCls : idleCls;
-            if (b2) b2.className = tabNum === 2 ? activeCls : idleCls;
-            if (b3) b3.className = tabNum === 3 ? activeCls : idleCls;
-
-            if (tabNum === 3) renderPage3();
+            [1, 2, 3].forEach(n => {
+                const sec = document.getElementById(`page${n}Section`);
+                const btn = document.getElementById(`tabBtnPage${n}`);
+                if (sec) sec.classList.toggle("hidden", n !== tabNum);
+                if (btn) {
+                    btn.className = n === tabNum
+                        ? "flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-xs transition cursor-pointer"
+                        : "flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+                }
+            });
+            renderAll();
         }
 
-        function selectCycleAndGoPage1(cycle) {
-            selectedCycle = cycle;
-            switchTab(1);
+        function changeCycleMonth(delta) {
+            selectedCycle = addMonthsToCycle(selectedCycle, delta);
             renderAll();
+        }
+
+        function onCycleSelectChange() {
+            const val = document.getElementById("cycleMonthSelect")?.value;
+            if (val) {
+                selectedCycle = val;
+                renderAll();
+            }
+        }
+
+        function selectCycleAndGoPage1(cycleStr) {
+            selectedCycle = cycleStr;
+            switchTab(1);
         }
 
         function selectBankFilter(bank) {
@@ -4150,122 +3725,122 @@ function writePayloadToSheets(payload) {
             renderPage1();
         }
 
-        function changeCycleMonth(delta) {
-            const [y, m] = selectedCycle.split("-").map(Number);
-            const d = new Date(y, m - 1 + delta, 1);
-            selectedCycle = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-            renderAll();
+        function openModal(id) {
+            document.getElementById(id)?.classList.remove("hidden");
         }
 
-        function onCycleSelectChange() {
-            selectedCycle = document.getElementById("cycleMonthSelect").value;
-            renderAll();
+        function closeModal(id) {
+            document.getElementById(id)?.classList.add("hidden");
         }
 
         function showToast(message, type = "info") {
             const container = document.getElementById("toastContainer");
             if (!container) return;
-
+            const toast = document.createElement("div");
             const colors = {
                 success: "bg-emerald-600 text-white",
                 error: "bg-rose-600 text-white",
                 info: "bg-slate-900 text-white"
             };
-            const el = document.createElement("div");
-            el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold animate-fade-up ${colors[type] || colors.info}`;
-            el.textContent = message;
-            container.appendChild(el);
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold animate-fade-up ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
             setTimeout(() => {
-                el.style.opacity = "0";
-                el.style.transition = "opacity 0.25s ease";
-                setTimeout(() => el.remove(), 250);
-            }, 3000);
+                toast.remove();
+            }, 3500);
         }
 
-        // Expose functions to inline HTML event handlers
+        function renderAll() {
+            renderCycleDropdown();
+            renderKpis();
+            if (currentTab === 1) renderPage1();
+            else if (currentTab === 2) renderPage2();
+            else if (currentTab === 3) renderPage3();
+        }
+
+        function checkUrlSmsParams() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const smsParam = params.get("sms");
+                const personParam = params.get("person") || "";
+                if (smsParam && smsParam.trim()) {
+                    openSmsImportModal(smsParam.trim(), personParam.trim());
+                    // ล้างพารามิเตอร์ออกจากแถบ URL เพื่อไม่ให้เด้งซ้ำเวลากด Refresh
+                    const cleanUrl = window.location.origin + window.location.pathname;
+                    window.history.replaceState({}, document.title, cleanUrl);
+                }
+            } catch (e) {
+                console.warn("URL SMS check warning:", e);
+            }
+        }
+
+        // Expose functions globally for inline HTML handlers
         Object.assign(window, {
-            switchTab,
-            selectCycleAndGoPage1,
-            selectBankFilter,
-            setCardViewMode,
-            openCardDetailModal,
-            toggleCardBankPaid,
-            changeCycleMonth,
-            onCycleSelectChange,
-            renderPage1,
-            openAddTransactionModal,
-            editTransaction,
-            saveTransaction,
-            confirmDeleteTransaction,
-            setTxMode,
-            updateAutoCyclePreview,
-            toggleInstallmentOptions,
-            setInstallmentPreset,
-            updateInstallmentPreview,
-            toggleSplitPeople,
-            toggleSplitPersonChip,
-            applyQuickSplitPreset,
-            clearSplitSelection,
-            setSplitMode,
-            updateSplitCustomAmount,
-            updateSplitPreview,
-            triggerSlipPicker,
-            handleSlipUpload,
-            applyCandidateAmount,
-            triggerSmsImagePicker,
-            handleSmsImageUpload,
-            openAliasModal,
-            saveCardAlias,
-            openPeopleModal,
-            addNewPerson,
-            movePerson,
-            removeExtraPerson,
-            resetPeopleOrderToDefault,
-            togglePersonPaid,
-            copyPersonSummaryForLine,
-            copyFromLineModalTextarea,
-            exportExcelCsv,
             openGoogleSheetModal,
             saveGoogleSheetSettings,
             copyAppsScriptCode,
             syncToGoogleSheet,
+            exportExcelCsv,
             exportBackupJson,
             importBackupJson,
+            openPeopleModal,
+            addNewPerson,
+            movePersonOrder,
+            removeExtraPerson,
+            resetPeopleOrderToDefault,
             openCloudModal,
             saveCustomFirebaseConfig,
             resetFirebaseConfigToDefault,
+            changeCycleMonth,
+            onCycleSelectChange,
+            selectCycleAndGoPage1,
             openSmsImportModal,
             pasteSmsFromClipboard,
             parseSmsImportTextarea,
-            toggleSmsItemSplit,
-            toggleSmsItemSplitPerson,
-            applySmsItemQuickSplit,
-            updateParsedSmsField,
-            removeParsedSmsItem,
+            updateParsedSmsItem,
             saveAllParsedSms,
+            triggerSmsImagePicker,
+            handleSmsImageUpload,
+            openAddTransactionModal,
+            setTxMode,
             applyQuickSmsInTxModal,
             onQuickSmsInputPaste,
+            triggerSlipPicker,
+            handleSlipUpload,
+            selectSlipCandidateAmount,
+            updateAutoCyclePreview,
+            toggleSplitPeople,
+            applyQuickSplitPreset,
+            clearSplitSelection,
+            setSplitMode,
+            toggleSplitPersonChip,
+            updateSplitCustomInput,
+            updateSplitPreview,
+            toggleInstallmentOptions,
+            setInstallmentPreset,
+            updateInstallmentPreview,
+            saveTransaction,
+            editTransaction,
+            confirmDeleteTransaction,
+            switchTab,
+            renderPage1,
+            setCardViewMode,
+            selectBankFilter,
+            openCardDetailModal,
+            toggleCardBankPaid,
+            openAliasModal,
+            saveCardAlias,
+            togglePersonPaid,
+            copyPersonSummaryForLine,
+            copyFromLineModalTextarea,
             closeModal
         });
 
-        // =========================================================================
-        // 11. BOOTSTRAP APPLICATION
-        // =========================================================================
+        // Boot application
         loadLocalState();
         renderAll();
+        checkUrlSmsParams();
         initFirebaseLiveSync();
-
-        // ตรวจสอบการอัปเดตลง Google Sheet อัตโนมัติประจำสิ้นวัน (เช็กตอนเปิดเว็บและทุก 15 นาที)
-        setTimeout(checkAutoEndOfDayGoogleSheetSync, 3500);
-        setInterval(checkAutoEndOfDayGoogleSheetSync, 15 * 60 * 1000);
-
-        // รองรับการเปิดผ่าน iPhone Shortcuts / ลิงก์อัตโนมัติ เช่น ?sms=...&person=MIX
-        const urlParams = new URLSearchParams(window.location.search);
-        const incomingSms = urlParams.get("sms");
-        if (incomingSms) {
-            openSmsImportModal(incomingSms, urlParams.get("person"));
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
     </script>
 </body>
 </html>
