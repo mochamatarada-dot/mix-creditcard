@@ -3204,9 +3204,9 @@
             const text = String(rawMessage || "").replace(/\s+/g, " ").trim();
             if (!text) return null;
 
-            // ตัดข้อความท้ายที่ไม่เกี่ยวข้อง เช่น วงเงินคงเหลือ / Available credit / หากไม่ได้ทำรายการ
+            // ตัดข้อความท้ายที่ไม่เกี่ยวข้อง เช่น วงเงินคงเหลือ / Available credit / หากไม่ได้ทำรายการ / For enquiry
             const cleanBody = text
-                .replace(/(?:หากไม่ได้ทำรายการ|หากไม่ได้ใช้|หากท่านไม่ได้ทำรายการ|หากไม่ถูกต้อง|ติดต่อ|สอบถาม|โทร\.?|call|if unauthorized|please call|วงเงินคงเหลือ[\s\S]*|available\s*credit[\s\S]*)/gi, "")
+                .replace(/(?:หากไม่ได้ทำรายการ|หากไม่ได้ใช้|หากท่านไม่ได้ทำรายการ|หากไม่ถูกต้อง|ติดต่อ|สอบถาม|โทร\.?|call|for\s+enquir(?:y|ies)[\s\S]*|if unauthorized|please call|วงเงินคงเหลือ[\s\S]*|available\s*credit[\s\S]*)/gi, "")
                 .trim();
 
             const matchedCard = matchCardFromOcrText(cleanBody);
@@ -3273,17 +3273,21 @@
             }
 
             let merchant = "";
-            const atMatch = cleanBody.match(/(?:ที่\s+|@\s*|\bat\s+)(.+?)(?=\s+(?:amount\s*is|THB|฿|จำนวน|ยอด|วันที่|เวลา|เมื่อ|on\s+\d{1,2}\/\d{1,2}|\d{1,3}(?:,\d{3})*\.\d{2})|$)/i);
+            // ตัด "at 10/12,18:00" หรือ "on 10/12" ออกชั่วคราวก่อนดึงชื่อร้านค้าหลังคำว่า at / ที่
+            const bodyForMerchant = cleanBody.replace(/\b(?:at|on)\s+\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?(?:[\s,]+\d{1,2}:\d{2}(?::\d{2})?)?/gi, " ");
+            const atMatch = bodyForMerchant.match(/(?:ที่\s+|@\s*|\bat\s+)(.+?)(?=\s+(?:amount\s*is|THB|฿|จำนวน|ยอด|วันที่|เวลา|เมื่อ|on\s+\d{1,2}\/\d{1,2}|\d{1,3}(?:,\d{3})*\.\d{2})|$)/i);
             if (atMatch && atMatch[1]) {
-                merchant = atMatch[1].trim();
+                merchant = atMatch[1].replace(/[.\s]+$/, "").trim();
             } else {
-                merchant = cleanBody
+                merchant = bodyForMerchant
                     .replace(/มีการใช้บัตร[^\s]*/gi, "")
                     .replace(/ขอบคุณที่ใช้บัตร[^\s]*/gi, "")
+                    .replace(/your\s+credit\s+card\s+\d{4}\s+spends?/gi, "")
                     .replace(/(?:SPENDING|DETAIL|CENTRAL THE 1 REDZ CREDIT CARD)/gi, "")
                     .replace(/(?:[xX*]{1,4}[\-\s]?\d{4})/g, "")
-                    .replace(/(?:amount\s*is|THB|฿)?\s*[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}\s*(?:thai\s*baht|THB|บาท|บ\.|฿)?/gi, "")
+                    .replace(/(?:amount\s*is|THB|฿)?\s*[0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?\s*(?:thai\s*baht|THB|บาท|บ\.|฿)/gi, "")
                     .replace(/\s+/g, " ")
+                    .replace(/[.\s]+$/, "")
                     .trim();
             }
 
